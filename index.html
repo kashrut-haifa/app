@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>דיווחי כשרות חיפה</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1f3a5f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="דיווחי כשרות">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+  html,body{margin:0;height:100%;background:#f4f6f9;overflow:hidden}
+  iframe{position:fixed;inset:0;width:100%;height:100%;border:0}
+  .ld{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:Arial,sans-serif;color:#1f3a5f;gap:14px}
+  .ld img{width:140px}
+</style>
+</head>
+<body>
+<div class="ld"><img src="icon-192.png" alt=""><div>טוען…</div></div>
+<iframe id="app" title="דיווחי כשרות חיפה" allow="camera; clipboard-write"></iframe>
+<script>
+  // מעבירים הלאה פרמטרים מהכתובת (למשל קישור מנהל אישי), בלי לשמור אותם בקבצים
+  var base = "https://script.google.com/macros/s/AKfycbx_hO4twKnf1n3AIrEEDFDkiATahgJM4Gn0JGViNJ9Dod0ZsB0QGB3g7HPafwSujEcX/exec";
+  document.getElementById("app").src = base + (location.search || "");
+</script>
+</body>
+</html>
