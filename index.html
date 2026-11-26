@@ -26,7 +26,13 @@
 <script>
   // מעבירים הלאה פרמטרים מהכתובת (למשל קישור מנהל אישי), בלי לשמור אותם בקבצים
   var base = "https://script.google.com/macros/s/AKfycbx_hO4twKnf1n3AIrEEDFDkiATahgJM4Gn0JGViNJ9Dod0ZsB0QGB3g7HPafwSujEcX/exec";
-  document.getElementById("app").src = base + (location.search || "");
+  var q = location.search || "";
+  try {
+    var m = q.match(/[?&]u=([A-Za-z0-9]+)/);
+    if (m) localStorage.setItem("u", m[1]);
+    else if (!q && localStorage.getItem("u")) q = "?u=" + localStorage.getItem("u");
+  } catch (e) {}
+  document.getElementById("app").src = base + q;
 </script>
 </body>
 </html>
