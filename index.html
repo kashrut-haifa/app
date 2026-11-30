@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>דיווחי כשרות חיפה</title>
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#1f3a5f">
+<meta name="theme-color" content="#eef3fa">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="דיווחי כשרות">
@@ -13,26 +13,41 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preload" as="image" href="logo.png">
+<link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@700;900&family=Assistant:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
-  html,body{margin:0;height:100%;background:#f4f6f9;overflow:hidden;font-family:-apple-system,Arial,sans-serif}
+  html,body{margin:0;height:100%;overflow:hidden;font-family:"Assistant",-apple-system,Arial,sans-serif;background:#eef3fa}
   iframe{position:fixed;inset:0;width:100%;height:100%;border:0;background:transparent}
-  .ld{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#1f3a5f;gap:14px;padding:24px;text-align:center;z-index:2;background:#f4f6f9}
-  .ld img{width:140px}
-  .ld h1{font-size:24px;margin:0}
-  .ld p{margin:0;color:#4b5b70;font-size:15px;line-height:1.6}
-  .btn{display:inline-block;background:#1f3a5f;color:#fff;padding:15px 34px;border-radius:12px;text-decoration:none;font-size:19px;font-weight:700;margin-top:8px}
-  .hint{margin-top:26px;background:#fff;border:1px solid #dde3ea;border-radius:12px;padding:12px 16px;font-size:14px;color:#33445a;max-width:320px;line-height:1.7}
+  .ld{position:fixed;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center;
+      background:radial-gradient(ellipse at 50% 35%,#ffffff 0%,#f3f6fb 45%,#e3ebf6 100%);transition:opacity .7s ease,visibility .7s;overflow:hidden}
+  .ld.out{opacity:0;visibility:hidden}
+  .halo{position:absolute;width:520px;height:520px;border-radius:50%;left:50%;top:42%;transform:translate(-50%,-50%);
+        background:radial-gradient(circle,rgba(212,175,55,.22) 0%,rgba(212,175,55,.08) 40%,transparent 70%);animation:pulse 3.2s ease-in-out infinite}
+  @keyframes pulse{0%,100%{transform:translate(-50%,-50%) scale(.92);opacity:.8}50%{transform:translate(-50%,-50%) scale(1.06);opacity:1}}
+  .logo{position:relative;width:230px;max-width:70vw;opacity:0;transform:translateY(14px) scale(.96);animation:rise 1s .15s cubic-bezier(.2,.8,.2,1) forwards;filter:drop-shadow(0 10px 22px rgba(31,58,95,.18))}
+  @keyframes rise{to{opacity:1;transform:none}}
+  .ttl{position:relative;font-family:"Frank Ruhl Libre",serif;font-weight:900;font-size:30px;color:#1f3a5f;margin-top:10px;opacity:0;animation:rise 1s .45s forwards}
+  .sub{position:relative;font-size:15px;color:#6b7a8f;opacity:0;animation:rise 1s .7s forwards}
+  .bar{position:relative;width:170px;height:4px;border-radius:4px;background:rgba(31,58,95,.1);overflow:hidden;margin-top:18px;opacity:0;animation:rise .8s .9s forwards}
+  .bar:after{content:"";position:absolute;inset:0;width:45%;border-radius:4px;background:linear-gradient(90deg,transparent,#d4af37,#f3d77a,#d4af37,transparent);animation:slide 1.4s ease-in-out infinite}
+  @keyframes slide{from{transform:translateX(230%)}to{transform:translateX(-120%)}}
+  .sp{position:absolute;color:#e0b43a;font-weight:700;opacity:0;animation:tw 2.6s ease-in-out infinite;pointer-events:none;text-shadow:0 0 10px rgba(243,200,90,1),0 0 20px rgba(243,215,122,.7)}
+  @keyframes tw{0%,100%{opacity:0;transform:scale(.3) rotate(0)}50%{opacity:1;transform:scale(1) rotate(90deg)}}
+  .btn{position:relative;display:inline-block;background:linear-gradient(135deg,#1f3a5f,#2d5286);color:#fff;padding:15px 36px;border-radius:14px;text-decoration:none;font-size:19px;font-weight:700;margin-top:14px;box-shadow:0 8px 20px rgba(31,58,95,.3)}
+  .hint{position:relative;margin-top:22px;background:rgba(255,255,255,.85);border:1px solid #dde3ea;border-radius:12px;padding:12px 16px;font-size:14px;color:#33445a;max-width:320px;line-height:1.7}
   .hide{display:none !important}
 </style>
 </head>
 <body>
 <div class="ld" id="ld">
-  <img src="icon-192.png" alt="">
-  <div id="loading">טוען…</div>
-  <div id="ios" class="hide" style="display:flex;flex-direction:column;align-items:center;gap:12px">
-    <h1>דיווחי כשרות חיפה</h1>
-    <p>מחלקת הכשרות – המועצה הדתית חיפה</p>
-    <a class="btn" id="go" href="#">כניסה למערכת</a>
+  <div class="halo"></div>
+  <div id="spk"></div>
+  <img class="logo" src="logo.png" alt="המועצה הדתית חיפה">
+  <div class="ttl">דיווחי כשרות חיפה</div>
+  <div class="sub" id="sub">מחלקת הכשרות – המועצה הדתית חיפה</div>
+  <div class="bar" id="bar"></div>
+  <div id="ios" class="hide" style="position:relative;display:flex;flex-direction:column;align-items:center">
+    <a class="btn" id="go" href="#">כניסה למערכת ✨</a>
     <div class="hint" id="addHint">להוספה כאפליקציה במסך הבית:<br>כפתור השיתוף <b>⬆️</b> בתחתית ← <b>"הוספה למסך הבית"</b></div>
   </div>
   <a id="direct" class="btn hide" href="#" style="font-size:16px;padding:12px 22px">לא נפתח? לחצו כאן לפתיחה ישירה</a>
@@ -48,26 +63,49 @@
   } catch (e) {}
   var target = base + q;
   var $ = function (id) { return document.getElementById(id); };
+
+  /* נצנצים */
+  (function () {
+    var box = $("spk"), chars = ["✦", "✧", "✦", "⋆"];
+    for (var i = 0; i < 34; i++) {
+      var s = document.createElement("span");
+      s.className = "sp";
+      s.textContent = chars[i % chars.length];
+      var a = Math.random() * Math.PI * 2, r = 105 + Math.random() * 170;
+      s.style.left = "calc(50% + " + Math.round(Math.cos(a) * r) + "px)";
+      s.style.top = "calc(40% + " + Math.round(Math.sin(a) * r * 0.8) + "px)";
+      s.style.fontSize = (14 + Math.random() * 22) + "px";
+      s.style.animationDelay = (Math.random() * 2.6) + "s";
+      s.style.animationDuration = (2 + Math.random() * 1.8) + "s";
+      box.appendChild(s);
+    }
+  })();
+
   var ua = navigator.userAgent || "";
   var isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  var standalone = window.navigator.standalone === true;
+  var done = false, t0 = Date.now();
+  function reveal() {
+    if (done) return; done = true;
+    setTimeout(function () { $("ld").classList.add("out"); }, Math.max(0, 1600 - (Date.now() - t0)));
+  }
 
   if (isIOS) {
     /* באייפון: ספארי חוסם את המערכת בתוך מסגרת, לכן פותחים אותה ישירות */
-    $("loading").classList.add("hide");
+    $("bar").classList.add("hide");
     $("ios").classList.remove("hide");
     $("go").href = target;
-    if (standalone) $("addHint").classList.add("hide");
+    if (window.navigator.standalone === true) $("addHint").classList.add("hide");
   } else {
     var f = $("app");
     f.classList.remove("hide");
     f.style.zIndex = 1;
-    f.onload = function () { $("ld").classList.add("hide"); };
+    /* המערכת מודיעה כשהמסך הראשון מוכן – ואז מסך הפתיחה נעלם בהדרגה */
+    window.addEventListener("message", function (ev) { if (ev.data === "kashrut-ready") reveal(); });
+    var loaded = false;
+    f.onload = function () { loaded = true; setTimeout(reveal, 9000); };
     f.src = target;
     $("direct").href = target;
-    setTimeout(function () {
-      if (!$("ld").classList.contains("hide")) $("direct").classList.remove("hide");
-    }, 7000);
+    setTimeout(function () { if (!loaded && !done) { $("direct").classList.remove("hide"); $("bar").classList.add("hide"); } }, 12000);
   }
 </script>
 </body>
