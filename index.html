@@ -652,7 +652,7 @@ else {
   if (typeof google === 'undefined' || !google.script) DEMO = true;
 }
 
-const API_READ = /^(getBranding|whoInfo|whoByToken|getMyMonth|getReportById|getReturnedByToken|getDashboard|getMonthlyReport|getMonthlySummary|getLeaveDocs|mgrExtLinks|refBoard|refGet|refMine|refEmpGet|refChairBoard|refChairGet|hrBoard|hrDocs|payBoard|payDocs|admStaff|admMsg|admSettings|admQuota|admBiz|admLog|tskBoard|tskMine|bizBoard|bizCardMgr|myCluster|myBizCard|bizMsgList|apiVer)$/;
+const API_READ = /^(getBranding|whoInfo|whoByToken|getMyMonth|getReportById|getReturnedByToken|getDashboard|getMonthlyReport|getMonthlySummary|getLeaveDocs|mgrExtLinks|refBoard|refGet|refMine|refEmpGet|refChairBoard|refChairGet|hrBoard|hrDocs|payBoard|payDocs|admStaff|admMsg|admSettings|admQuota|admBiz|admLog|tskBoard|tskMine|bizBoard|bizCardMgr|myCluster|myBizCard|bizMsgList|consState|consMine|absBoard|apiVer)$/;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function ghCall(fn, args){
   const tries = API_READ.test(fn) ? 3 : 1;
@@ -1016,10 +1016,12 @@ const Emp = {
       <div id="refSlot"></div>
       ${Tsk.slot(d)}
       ${Biz.slot(d)}
+      ${c ? '<div id="consSlot"></div>' : ''}
       ${d.kinds.length > 1 ? `<div class="tabs">${d.kinds.map(x => `<button data-k="${x}" class="${x === kind ? 'on' : ''}">${kindLabel(x, d.type)}</button>`).join('')}</div>` : ''}`;
     const bindTop = () => {
       if ($('#tMine')) $('#tMine').onclick = () => Tsk.mine();
       if ($('#myCl')) $('#myCl').onclick = () => Biz.mine();
+      if (c) Cons.load();
       $('#logout').onclick = () => { store.del('ot_me'); S.me = null; Cache.clear(); Live.fn = null; this.login(); };
       Fun.bind(d);
       $$('[data-k]').forEach(b => b.onclick = () => { S.kind = b.dataset.k; S.editing = null; this.render(); });
@@ -1503,6 +1505,7 @@ const Mgr = {
         <button class="btn" id="refBtn">🪞 שיקוף אישי חודשי</button>
         <button class="btn" id="tskBtn">📋 משימות${d.tasks && d.tasks.open ? ` (${d.tasks.open})` : ''}</button>
         <button class="btn" id="bizBtn">🏪 עסקים ואשכולות</button>
+        <button class="btn" id="absBtn">🗓 ימים ללא החתמה</button>
         <button class="btn" id="xLinks">🔗 קישורים למש״א ולשכר</button>
         <button class="btn" id="admBtn">⚙️ ניהול: צוות, משגיחים והגדרות</button></div>
         <div class="stats">${stat('מכסת שעות כוללת', t.quota)}${stat('שעות שדווחו', t.reported)}${stat('שעות ממתינות', t.pending, 'pending')}${stat('שעות שאושרו', t.approved, 'ok')}</div>
@@ -1537,6 +1540,7 @@ const Mgr = {
     $('#refBtn').onclick = () => Ref.board();
     $('#tskBtn').onclick = () => Tsk.board();
     $('#bizBtn').onclick = () => Biz.board();
+    $('#absBtn').onclick = () => Abs.board(shiftMonth(d.month, 0));
     $('#xLinks').onclick = () => Ext.links();
     $('#admBtn').onclick = () => Adm.start();
     $$('[data-go]').forEach(b => b.onclick = () => {
@@ -1698,6 +1702,7 @@ const Rep = {
     app.innerHTML = `
       <div class="noprint row gap toolbar"><button class="btn" id="back">חזרה ללוח הבקרה</button><button class="btn" id="print">הדפסה / שמירה כ-PDF</button></div>
       ${signBox}
+      ${c ? '<div id="consBox"></div>' : ''}
       ${c && !r.signed ? `<div class="signbox noprint"><label class="btn" style="cursor:pointer">📥 קליטת שעות מקובץ אקסל של ${esc(r.name)}<input type="file" id="consX" hidden accept=".xlsx"></label>
         <p class="hint" style="margin:6px 0 0">קובץ עם העמודות תאריך · שעת כניסה · שעת יציאה · פעולה. שורה בלי תאריך עם מספר שעות (למשל עבודה מרחוק) נקלטת כסיכום חודשי. העלאה חוזרת מחליפה את מה שנקלט קודם מאקסל.</p></div>` : ''}
       <article class="report">
@@ -1713,7 +1718,7 @@ const Rep = {
           <tfoot><tr><td colspan="${T ? 6 : 5}">${T ? 'סה״כ להחזר' : c ? 'סה״כ שעות מאושרות' : 'סה״כ שעות נוספות מאושרות'}</td><td class="n">${T ? fmtILS(r.total) : fmtH(r.total)}</td><td colspan="${T ? 1 : 2}"></td></tr></tfoot></table>
         ${r.signed ? `<div class="stamp">✓ אושר ונחתם על ידי ${r.signed.by && r.signed.by !== 'מנהל המחלקה' ? esc(r.signed.by) + ', מנהל המחלקה' : 'מנהל המחלקה'}, בתאריך ${esc(r.signed.at)}</div>` : ''}
         <div class="sign">
-          <div>הצהרת ${who}<br><span class="small">${esc(r.name)} – הצהיר/ה דיגיטלית על נכונות כל דיווח בעת שליחתו</span></div>
+          <div id="consSigSlot">הצהרת ${who}<br><span class="small">${esc(r.name)} – הצהיר/ה דיגיטלית על נכונות כל דיווח בעת שליחתו</span></div>
           ${r.signed && r.sig ? `<div class="sigd">אישור מנהל המחלקה<br><img class="sigimg" src="${r.sig}" alt="חתימה"><br><span class="small">${esc(r.signed.by || 'מנהל המחלקה')} · ${esc(String(r.signed.at).slice(0,10))}</span></div>`
             : '<div>אישור מנהל המחלקה<br><span class="muted small">שם, חתימה ותאריך:</span></div>'}
           <div>התקבל ב${r.recipient}<br>${r.signed && String(r.signed.to).indexOf('@') > 0 ? `<span class="small">נשלח בדוא״ל: ${esc(String(r.signed.at).slice(0,10))}</span><br>` : ''}<span class="muted small">שם, חתימה ותאריך קבלה:</span></div>
@@ -1721,6 +1726,7 @@ const Rep = {
         <p class="foot">${T ? 'חשבוניות המקור מצורפות. ' : c ? 'הדוח מהווה אישור ביצוע שירותים לצורך תשלום לפי ההסכם, כנגד חשבונית כדין. ' : ''}כל דיווח לווה בהצהרה על נכונותו ואושר פרטנית על ידי מנהל המחלקה.</p>
       </article>`;
     $('#back').onclick = () => Mgr.start();
+    if (c) Cons.box(r);
     const cx = $('#consX');
     if (cx) cx.onchange = async ev => { const f = ev.target.files[0]; if (!f) return;
       if (!/\.xlsx$/i.test(f.name)) return toast('נא לבחור קובץ אקסל (xlsx). קובץ xls ישן – לפתוח באקסל ולשמור בשם כ-xlsx.', 'bad', 7000);
@@ -2995,6 +3001,92 @@ const Biz = {
   }
 };
 
+const Cons = {
+  st: { x:null },
+  sigHtml(x, name){ return `הצהרת היועץ/ת<br><img class="sigimg" src="${esc(x.sig)}" alt="חתימה"><br><span class="small">${esc(name)} · נחתם ${esc(String(x.signedAt).slice(0,10))}</span>`; },
+  async box(r){
+    const host = $('#consBox'); if (!host) return;
+    let x; try { x = await api('consState', S.key, r.name, r.month); } catch(e){ host.innerHTML = ''; return; }
+    if (!$('#consBox')) return;
+    const sg = $('#sign');
+    if (x.status === 'signed'){
+      host.innerHTML = r.signed ? '' : `<div class="signbox noprint"><div class="alert ok" style="margin:0">✓ ${esc(r.name)} חתם/ה על הדוח (${esc(x.signedAt)}). אפשר לחתום ולהעביר.${x.note ? '<br><b>הערת היועץ:</b> ' + esc(x.note) : ''}</div></div>`;
+      const sl = $('#consSigSlot'); if (sl && x.sig) sl.innerHTML = this.sigHtml(x, r.name);
+      return;
+    }
+    if (r.signed){ host.innerHTML = ''; return; }
+    if (sg){ sg.disabled = true; sg.title = 'קודם היועץ חותם'; }
+    host.innerHTML = `<div class="signbox noprint">${x.status === 'sent'
+      ? `<div class="alert warn" style="margin:0 0 8px">⏳ נשלח ל${esc(r.name)} לחתימה (${esc(x.sentAt)}) – ממתין לחתימתו.${x.changed ? ' הדוח השתנה אחרי שחתם, ולכן הוא צריך לחתום שוב.' : ''}</div><button class="btn small" id="consSend">שליחה חוזרת</button>`
+      : `<p style="margin:0 0 8px">לפני החתימה שלך: שולחים את הדוח ל${esc(r.name)}, הוא רואה אותו באפליקציה וחותם באצבע.</p><button class="btn primary" id="consSend">📤 שליחה ל${esc(r.name)} לחתימה</button>`}</div>`;
+    $('#consSend').onclick = async ev => { busy(ev.target, true); try { await api('consSend', S.key, r.name, r.month); toast('נשלח ✓ – היועץ יראה את הדוח בכניסה לאפליקציה', 'ok', 6000); this.box(r); } catch(e){ toast(errMsg(e), 'bad', 6000); busy(ev.target, false); } };
+  },
+  async load(){
+    let x; try { x = await api('consMine', S.me.name, S.me.code); } catch(e){ return; }
+    this.st.x = x;
+    const host = $('#consSlot'); if (!host || !x) return;
+    const R = x.report;
+    host.innerHTML = x.status === 'sent'
+      ? `<section class="card tslot late"><div class="row between wrap"><div><h2 style="margin:0">✍️ דוח השעות שלך – ${esc(x.monthHe)}</h2><div class="muted small">${fmtH(R.total)} שעות · ממתין לחתימתך</div></div><button class="btn small primary" id="consOpen">לצפייה וחתימה ←</button></div></section>`
+      : `<section class="card"><div class="row between wrap"><div><h2 style="margin:0">דוח השעות – ${esc(x.monthHe)}</h2><div class="muted small">${R.signed ? '✓ נחתם גם על ידי מנהל המחלקה והועבר לתשלום' : '✓ חתמת · ממתין לחתימת מנהל המחלקה'}</div></div><button class="btn small" id="consOpen">לצפייה ←</button></div></section>`;
+    $('#consOpen').onclick = () => this.view();
+  },
+  view(){
+    const x = this.st.x, R = x.report, can = x.status === 'sent';
+    app.innerHTML = `<header class="top"><div class="hrow"><div><h1>דוח שעות עבודה</h1><p>${esc(x.monthHe)}</p></div>${logoImg('logo')}</div><button class="link light" id="cvBack">→ חזרה</button></header>
+      <section class="card"><div class="stats"><div class="stat"><b>${fmtH(R.total)}</b><span>שעות</span></div><div class="stat"><b>${R.rows.length}</b><span>ימי עבודה</span></div>${R.amount ? `<div class="stat ok"><b>${fmtILS(R.amount)}</b><span>לפני מע״מ</span></div>` : ''}</div></section>
+      <section class="card"><div class="xscroll"><table class="rt3"><tr><th>תאריך</th><th>שעות</th><th>סה״כ</th><th>מה בוצע</th></tr>
+        ${R.rows.map(y => `<tr><td>${heDate(y.date)}</td><td style="direction:ltr;text-align:right">${y.start ? esc(y.start) + '–' + esc(y.end) : '—'}</td><td>${fmtH(y.hours)}</td><td>${esc(y.tasks)}</td></tr>`).join('')}
+        <tr class="xtot"><td colspan="2">סה״כ</td><td>${fmtH(R.total)}</td><td></td></tr></table></div></section>
+      ${can ? `<section class="card"><h2>אישור וחתימה</h2><p class="muted">אני מאשר/ת שהשעות שבדוח נכונות ובוצעו בפועל.</p>
+        <label>הערה (רשות)<textarea id="cvNote" rows="2"></textarea></label><div class="lbl2">חתימה</div><div id="cvPad"></div>
+        <button class="btn primary wide" id="cvSign" style="margin-top:10px">✍️ חתימה ושליחה למנהל המחלקה</button></section>`
+        : `<section class="card"><div class="alert ok" style="margin:0">✓ חתמת ב-${esc(x.signedAt || '')}${R.signed ? ' · נחתם גם על ידי מנהל המחלקה' : ' · ממתין לחתימת מנהל המחלקה'}</div></section>`}`;
+    window.scrollTo(0, 0);
+    $('#cvBack').onclick = () => Emp.render();
+    if (can){
+      const pad = sigPad($('#cvPad'));
+      $('#cvSign').onclick = async ev => {
+        if (pad.empty()) return toast('נא לחתום באצבע במשבצת החתימה', 'bad');
+        busy(ev.target, true, 'שולח…');
+        try { this.st.x = await api('consSign', S.me.name, S.me.code, x.month, pad.data(), $('#cvNote').value); toast('תודה! הדוח נחתם ונשלח למנהל המחלקה ✓', 'ok', 6000); Emp.render(); }
+        catch(e){ toast(errMsg(e), 'bad', 6000); busy(ev.target, false); }
+      };
+    }
+  }
+};
+
+const Abs = {
+  st: { month:null, d:null },
+  async board(month){
+    this.st.month = month || this.st.month || shiftMonth(curMonth(), -1);
+    app.innerHTML = loading();
+    try { this.st.d = await api('absBoard', S.key, this.st.month); } catch(e){ app.innerHTML = `<section class="card"><div class="alert bad">${esc(errMsg(e))}</div></section>`; return; }
+    this.render();
+  },
+  render(){
+    const d = this.st.d;
+    const open = d.people.reduce((a, p) => a + p.days.filter(x => !x.leave).length, 0);
+    const B = (p, x, t, l) => `<button class="btn small" data-ab="${t}" data-n="${esc(p.name)}" data-dt="${x.date}">${l}</button>`;
+    app.innerHTML = Tsk.head('🗓 ימים ללא החתמה', 'רישום חופשה / מחלה / היעדרות בדיעבד', 'abBack') + `
+      <section class="card"><div class="row between wrap"><h2 style="margin:0">${esc(d.monthHe)}</h2>
+        <div class="row" style="gap:6px"><button class="btn small" data-am="-1">◂</button><button class="btn small" data-am="1">▸</button></div></div>
+        <button class="btn small" id="abPay" style="margin-top:8px">🔄 עדכון השיקופים שנשלחו – יתרות, רכב, כוננות ושכר</button>
+        <p class="hint">ימים בלי שום החתמה בעוקץ, בימי העבודה של כל עובד. לוחצים על הסוג – והיום נרשם כמאושר (בלי מיילים). השיקוף מתעדכן לבד, והעובד לא יתבקש להסביר את היום. ${open ? `<b>נותרו ${open} ימים לא מסומנים.</b>` : '<b>כל הימים מסומנים ✓</b>'}</p></section>
+      ${d.people.map(p => `<section class="card"><div class="row between wrap"><h2 style="margin:0">${esc(p.name)}</h2><span class="muted small">${esc(p.title)}</span></div>
+        ${p.days.map(x => `<div class="item"><div class="row between wrap" style="gap:6px"><b>${heDate(x.date)} · ${esc(x.dow)}</b>
+          ${x.leave ? `<span class="row" style="gap:6px"><span class="badge ok">${esc(x.leave.half ? 'חצי חופשה' : x.leave.type)}</span>${x.leave.retro ? `<button class="link small" data-au="${esc(x.leave.id)}">ביטול</button>` : '<span class="muted small">(דווח באפליקציה)</span>'}</span>`
+            : `<span class="row wrap" style="gap:6px">${B(p, x, 'vacation', 'חופשה')}${B(p, x, 'half', 'חצי חופשה')}${B(p, x, 'sick', 'מחלה')}${B(p, x, 'absence', 'היעדרות')}</span>`}</div>
+          ${!x.leave && x.emp ? `<div class="muted small">העובד כתב: ${esc(x.emp)}</div>` : ''}</div>`).join('')}</section>`).join('') || '<section class="card"><p class="empty">אין ימים ללא החתמה בחודש זה (או שעדיין לא הועלו דוחות עוקץ).</p></section>'}`;
+    $('#abBack').onclick = () => Mgr.start();
+    $('#abPay').onclick = async ev => { busy(ev.target, true); try { const r = await api('refRefreshPay', S.key, this.st.month); toast(`עודכנו ${r.updated} שיקופים שממתינים לחתימת העובד ✓`, 'ok', 6000); } catch(e){ toast(errMsg(e), 'bad', 6000); } busy(ev.target, false); };
+    $$('[data-am]').forEach(b => b.onclick = () => this.board(shiftMonth(this.st.month, +b.dataset.am)));
+    const act = async (fn, btn) => { busy(btn, true); try { await fn(); const y = scrollY; this.st.d = await api('absBoard', S.key, this.st.month); this.render(); scrollTo(0, y); } catch(e){ toast(errMsg(e), 'bad', 6000); busy(btn, false); } };
+    $$('[data-ab]').forEach(b => b.onclick = () => act(() => api('absSet', S.key, b.dataset.n, b.dataset.dt, b.dataset.ab), b));
+    $$('[data-au]').forEach(b => b.onclick = () => act(() => api('absUndo', S.key, b.dataset.au), b));
+  }
+};
+
 const Tsk = {
   st: { d:null, m:null, f:{ who:'', status:'open', urg:'' }, open:{}, form:null },
   uCls: u => u === 'דחופה' ? 'bad' : u === 'גבוהה' ? 'pending' : '',
@@ -3879,6 +3971,8 @@ Object.assign(Mock, (() => {
     bizBoard: () => ({ list:B.map(b => one(b, true)), domains:DOMS, kstat:['תקין','במעקב','ליקוי פתוח','ליקוי חמור','מושעה'], staff:[], suggest:[{ biz:'פיצה הנביאים', insp:'משה אברהם', open:R['פיצה הנביאים'][0] }] }),
     bizCardMgr: (k, n) => card(n, true), myBizCard: (n, c, b) => card(b, false),
     bizSave: (k, n, d) => { const b = B.find(x => x[0] === n); if (d.call != null) b[5] = d.call; if (d.domain) b[3] = d.domain; return card(n, true); },
+    absBoard: (k, m) => ({ month:m, monthHe:monthName(m), people:[] }), absSet: () => ({ ok:true }), absUndo: () => ({ ok:true }), refRefreshPay: () => ({ updated:0 }),
+    consState: () => ({ status:'none' }), consMine: () => null, consSend: () => ({ status:'sent', sentAt:'' }), consSign: () => null,
     rptSetClass: () => ({ ok:true }), bizImport: () => ({ count:B.length, unknownInsp:[] }),
     bizMsgList: (k, f) => B.filter(b => !(f.domains || []).length || f.domains.indexOf(b[3]) >= 0).map(b => ({ name:b[0], call:b[5], owner:b[5], addr:b[1], wa:b[6] ? '972' + b[6].slice(1) : '', domain:b[3] })),
     myCluster: () => ({ name:'משה אברהם', today:T(), list:B.map(b => one(b, false)), stats:{ biz:3, open:1, tasks:0, late:0, notVis30:1 }, week:{ start:T(), end:T(), visited:2, good:[{ biz:'מאפיית השלום', date:T(), text:'הכל תקין, יש בידול' }], defects:[{ biz:'פיצה הנביאים', date:T(), text:'חסה לא מפוקחת במקרר', type:'ירקות עלים וחרקים' }], fixed:[], openBiz:[], nextTasks:[], notVisited:[{ biz:'אולמי הכרמל', last:'' }] } })
