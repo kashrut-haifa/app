@@ -41,6 +41,7 @@
   .muted{color:var(--muted);font-size:14px}
   .small{font-size:13px}
   label{display:block;font-size:14px;font-weight:600;margin-bottom:12px}
+  html,body{overflow-x:hidden;max-width:100%}
   .a2hs{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:50;background:#1f3a5f;color:#fff;border-radius:14px;padding:14px 44px 14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.25);font-size:15px;line-height:1.6}.a2hs b{display:inline}.a2hs span{display:block;margin-top:4px;color:#dbe5f3}.a2hs button{position:absolute;top:8px;right:8px;background:none;border:0;color:#fff;font-size:18px;padding:6px;margin:0;width:auto;min-height:0;box-shadow:none}
   .pw{position:relative;display:block}.pw input{padding-inline-end:44px}.pweye{position:absolute;inset-inline-end:4px;top:50%;transform:translateY(-50%);background:none;border:0;padding:6px;cursor:pointer;color:#6b7788;line-height:0;margin:0;width:auto;min-height:0;box-shadow:none}.pweye:hover{color:#1f3a5f}.pweye svg{width:22px;height:22px}
   input,select,textarea{display:block;width:100%;margin-top:5px;font:inherit;font-weight:400;padding:11px 12px;border:1px solid #cfd4dc;border-radius:10px;background:#fff;color:var(--ink)}
@@ -642,7 +643,7 @@ else {
   if (typeof google === 'undefined' || !google.script) DEMO = true;
 }
 
-const API_READ = /^(getBranding|getEmployees|whoInfo|whoByToken|getMyMonth|getReportById|getReturnedByToken|getDashboard|getMonthlyReport|getMonthlySummary|getLeaveDocs|mgrExtLinks|refBoard|refGet|refMine|refEmpGet|refChairBoard|refChairGet|hrBoard|hrDocs|payBoard|payDocs|admStaff|admMsg|admSettings|admQuota|admBiz|admLog|apiVer)$/;
+const API_READ = /^(getBranding|whoInfo|whoByToken|getMyMonth|getReportById|getReturnedByToken|getDashboard|getMonthlyReport|getMonthlySummary|getLeaveDocs|mgrExtLinks|refBoard|refGet|refMine|refEmpGet|refChairBoard|refChairGet|hrBoard|hrDocs|payBoard|payDocs|admStaff|admMsg|admSettings|admQuota|admBiz|admLog|apiVer)$/;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function ghCall(fn, args){
   const tries = API_READ.test(fn) ? 3 : 1;
@@ -927,10 +928,9 @@ const Emp = {
 
   async login(msg){
     app.innerHTML = loading();
-    let names = [], mine = '', info = null;
+    let mine = '', info = null;
     try {
       if (BOOT.u){ info = await api('whoInfo', BOOT.u); mine = info ? info.name : ''; }
-      names = mine ? [mine] : await api('getEmployees');
     } catch(e){ msg = errMsg(e); }
     const hd = Fun.hebDate();
     app.innerHTML = `
@@ -943,23 +943,31 @@ const Emp = {
         <h2>${mine ? 'כניסה' : 'כניסה למערכת'}</h2>
         ${msg ? `<div class="alert bad">${esc(msg)}</div>` : ''}
         ${mine ? `<input type="hidden" id="lname" value="${esc(mine)}">`
-          : `<label>שם<select id="lname"><option value="">בחירה מהרשימה…</option>${names.map(n => `<option>${esc(n)}</option>`).join('')}</select></label>`}
+          : `<label>שם מלא<input id="lname" type="text" autocomplete="name" autocapitalize="off" spellcheck="false" placeholder="שם פרטי ושם משפחה"></label>`}
         <label>קוד אישי<span class="pw"><input id="lcode" type="password" inputmode="numeric" autocomplete="off" maxlength="10"><button type="button" class="pweye" data-pw="lcode" aria-label="הצגת הקוד" title="הצגת הקוד">${EYE}</button></span></label>
         <label class="check"><input id="lremember" type="checkbox" checked> לזכור אותי במכשיר זה (לא תידרש כניסה בפעם הבאה)</label>
         <button class="btn primary wide" id="lgo">כניסה</button>
         ${DEMO ? '<p class="hint">בהדגמה: 1111, 2222 – מזכירים (דיווח ש״נ באפליקציה); 3333, 4444, 6666, 7777, 8888 – מפקחים (שעון נוכחות; 6666 גם החזר נסיעות); 5555 – יועץ חיצוני ללא תקרה.</p>' : ''}
       </section>`;
     $('#lgo').onclick = async () => {
-      const me = { name: $('#lname').value, code: $('#lcode').value.trim() };
+      const me = { name: $('#lname').value.trim(), code: $('#lcode').value.trim() };
       const remember = $('#lremember').checked;
-      if (!me.name || !me.code) return toast('נא לבחור שם ולהזין קוד אישי', 'bad');
+      if (!me.name || !me.code) return toast(mine ? 'נא להזין קוד אישי' : 'נא להקליד שם מלא וקוד אישי', 'bad');
       busy($('#lgo'), true);
       me.code = withDev(me.code);
+      if (!mine){
+        try {
+          const r = await api('loginByName', me.name, me.code);
+          me.name = r.name;
+          if (r.u && /^[A-Za-z0-9]+$/.test(r.u)){ store.set('u', r.u); BOOT.u = r.u; }
+        } catch(e){ busy($('#lgo'), false); return toast(errMsg(e), 'bad', 6000); }
+      }
       S.me = me; S.month = curMonth();
       const ok = await this.load();
       if (ok && remember) store.set('ot_me', JSON.stringify(me));
     };
     $('#lcode').onkeydown = e => { if (e.key === 'Enter') $('#lgo').click(); };
+    if (!mine) $('#lname').onkeydown = e => { if (e.key === 'Enter') $('#lcode').focus(); };
   },
 
   ck(){ return 'my_' + hashS(S.me.name + '|' + String(S.me.code).split('~')[0]) + '_' + S.month; },
@@ -3085,7 +3093,7 @@ const Mock = (() => {
   };
 
   return {
-    getEmployees: () => emps.map(e => e.name),
+    loginByName: (t, c) => { const q = String(t).replace(/^הרב\s+/, '').trim(); const e = emps.find(x => x.name.replace(/^הרב\s+/, '') === q || x.name === String(t).trim()); if (!e) throw new Error('שם העובד או הקוד האישי שגויים.'); return { name: e.name, u: '' }; },
     whoByToken: () => '',
     whoInfo: () => null,
     annRead(n, c, id){ auth(n, c); const a = FM.anns.find(x => x.id === id); if (a) a.readBy[n] = now(); return { ok:true }; },
@@ -3449,7 +3457,7 @@ function migrate(){
       end();
     };
     window.addEventListener('message', on);
-    f.style.cssText = 'position:absolute;width:1px;height:1px;border:0;opacity:0;left:-9999px';
+    f.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none;visibility:hidden';
     f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1;
     f.src = window.KASHRUT_GAS + '?page=migrate';
     document.body.appendChild(f);
