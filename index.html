@@ -44,6 +44,11 @@
   html,body{overflow-x:hidden;max-width:100%}
   .redit{margin-top:8px;background:#f6f8fb;border:1px solid #dde3ea;border-radius:10px;padding:10px}.redit label{font-size:13px;margin-bottom:8px}.redit textarea,.redit input:not([type=checkbox]){width:100%}
   .rmgr{margin-top:6px;font-size:13px;background:#fff8e6;border-radius:8px;padding:6px 8px}.redb{padding:0 4px;margin:0}
+  .tcard{cursor:pointer}.tcard.tlate{border-right:4px solid var(--bad,#d92d20)}.tdet{margin-top:8px;border-top:1px dashed #dde3ea;padding-top:8px}
+  .tk{font-size:14px;margin-bottom:6px}.tk span{display:block;font-size:12px;color:#667085;font-weight:600}.tact{background:#f6f8fb;border-radius:10px;padding:10px;margin-top:8px}
+  .tact textarea,.tact select{width:100%}.tlog{margin-top:6px;font-size:12px;color:#667085}.tlog div{padding:2px 0}.tntf .tn{padding:6px 0;border-bottom:1px solid #eef1f5;font-size:14px}
+  .tpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:2px 10px;margin-bottom:12px}.tslot.late{border-right:4px solid var(--bad,#d92d20)}
+  .otdec{margin-top:10px;border:1px solid #dde3ea;border-radius:10px;padding:10px;background:#f6f8fb}.otdec.need{border-color:#f79009;background:#fffaeb}
   .a2hs{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:50;background:#1f3a5f;color:#fff;border-radius:14px;padding:14px 44px 14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.25);font-size:15px;line-height:1.6}.a2hs b{display:inline}.a2hs span{display:block;margin-top:4px;color:#dbe5f3}.a2hs button{position:absolute;top:8px;right:8px;background:none;border:0;color:#fff;font-size:18px;padding:6px;margin:0;width:auto;min-height:0;box-shadow:none}
   .pw{position:relative;display:block}.pw input{padding-inline-end:44px}.pweye{position:absolute;inset-inline-end:4px;top:50%;transform:translateY(-50%);background:none;border:0;padding:6px;cursor:pointer;color:#6b7788;line-height:0;margin:0;width:auto;min-height:0;box-shadow:none}.pweye:hover{color:#1f3a5f}.pweye svg{width:22px;height:22px}
   input,select,textarea{display:block;width:100%;margin-top:5px;font:inherit;font-weight:400;padding:11px 12px;border:1px solid #cfd4dc;border-radius:10px;background:#fff;color:var(--ink)}
@@ -645,7 +650,7 @@ else {
   if (typeof google === 'undefined' || !google.script) DEMO = true;
 }
 
-const API_READ = /^(getBranding|whoInfo|whoByToken|getMyMonth|getReportById|getReturnedByToken|getDashboard|getMonthlyReport|getMonthlySummary|getLeaveDocs|mgrExtLinks|refBoard|refGet|refMine|refEmpGet|refChairBoard|refChairGet|hrBoard|hrDocs|payBoard|payDocs|admStaff|admMsg|admSettings|admQuota|admBiz|admLog|apiVer)$/;
+const API_READ = /^(getBranding|whoInfo|whoByToken|getMyMonth|getReportById|getReturnedByToken|getDashboard|getMonthlyReport|getMonthlySummary|getLeaveDocs|mgrExtLinks|refBoard|refGet|refMine|refEmpGet|refChairBoard|refChairGet|hrBoard|hrDocs|payBoard|payDocs|admStaff|admMsg|admSettings|admQuota|admBiz|admLog|tskBoard|tskMine|apiVer)$/;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function ghCall(fn, args){
   const tries = API_READ.test(fn) ? 3 : 1;
@@ -1007,8 +1012,10 @@ const Emp = {
         <button class="link light" id="logout">החלפת משתמש</button></header>
       ${Fun.html(d)}
       <div id="refSlot"></div>
+      ${Tsk.slot(d)}
       ${d.kinds.length > 1 ? `<div class="tabs">${d.kinds.map(x => `<button data-k="${x}" class="${x === kind ? 'on' : ''}">${kindLabel(x, d.type)}</button>`).join('')}</div>` : ''}`;
     const bindTop = () => {
+      if ($('#tMine')) $('#tMine').onclick = () => Tsk.mine();
       $('#logout').onclick = () => { store.del('ot_me'); S.me = null; Cache.clear(); Live.fn = null; this.login(); };
       Fun.bind(d);
       $$('[data-k]').forEach(b => b.onclick = () => { S.kind = b.dataset.k; S.editing = null; this.render(); });
@@ -1408,7 +1415,7 @@ const Mgr = {
     const noRepl = (d.updates || []).filter(v => !v.replacement && v.to >= today).length;
     const devs = d.sec && d.sec.pending ? d.sec.pending.length : 0;
     const W = [[d.pending.length, 'לאישורך', 'דיווחים ובקשות', 'sPend'], [(H.refWait || []).length, 'שיקופים', 'ממתינים לחתימתך', 'ref'],
-      [(d.hrPending || []).length, 'אצל מש״א', 'ממתינות לאישור', 'sHr'], [noRepl, 'בלי מחליף', 'מחלה / היעדרות', 'sUpd'], [devs, 'מכשירים', 'ממתינים לאישור', 'secMgr']].filter(x => x[0]);
+      [(d.hrPending || []).length, 'אצל מש״א', 'ממתינות לאישור', 'sHr'], [d.tasks ? d.tasks.wait : 0, 'משימות', 'ממתינות לאישור סגירה', 'tsk'], [d.tasks ? d.tasks.late : 0, 'באיחור', 'משימות שהמועד חלף', 'tsk'], [noRepl, 'בלי מחליף', 'מחלה / היעדרות', 'sUpd'], [devs, 'מכשירים', 'ממתינים לאישור', 'secMgr']].filter(x => x[0]);
     const P = H.refProg, pc = (n, of) => of ? Math.round(n / of * 100) : 0;
     const bars = d.employees.filter(e => e.hours && e.hours.stats.quota && e.active).map(e => {
       const st = e.hours.stats, p = Math.min(100, Math.round(st.reported / st.quota * 100)), cl = st.reported > st.quota ? 'f' : p >= 80 ? 'w' : 'ok';
@@ -1490,6 +1497,7 @@ const Mgr = {
       <section class="card"><div class="row between wrap"><h2>סיכום החודש</h2>${monthNav(d.month)}</div>
         <div class="mtools"><button class="btn primary" id="sumBtn">📊 הדוח החודשי המרוכז – ${monthName(d.month)}</button>
         <button class="btn" id="refBtn">🪞 שיקוף אישי חודשי</button>
+        <button class="btn" id="tskBtn">📋 משימות${d.tasks && d.tasks.open ? ` (${d.tasks.open})` : ''}</button>
         <button class="btn" id="xLinks">🔗 קישורים למש״א ולשכר</button>
         <button class="btn" id="admBtn">⚙️ ניהול: צוות, משגיחים והגדרות</button></div>
         <div class="stats">${stat('מכסת שעות כוללת', t.quota)}${stat('שעות שדווחו', t.reported)}${stat('שעות ממתינות', t.pending, 'pending')}${stat('שעות שאושרו', t.approved, 'ok')}</div>
@@ -1522,10 +1530,12 @@ const Mgr = {
       </section>`;
     $('#sumBtn').onclick = () => Sum.show(d.month);
     $('#refBtn').onclick = () => Ref.board();
+    $('#tskBtn').onclick = () => Tsk.board();
     $('#xLinks').onclick = () => Ext.links();
     $('#admBtn').onclick = () => Adm.start();
     $$('[data-go]').forEach(b => b.onclick = () => {
       const g = b.dataset.go;
+      if (g === 'tsk'){ Tsk.st.f = { who:'', status: b.textContent.indexOf('באיחור') >= 0 ? 'late' : TSS.WAIT, urg:'' }; return Tsk.board(); }
       if (g === 'ref'){ const w = (d.home && d.home.refWait || [])[0]; Ref.st.month = w ? w.month : (d.home ? d.home.refProg.month : shiftMonth(curMonth(), -1)); return Ref.board(); }
       const el = document.getElementById(g); if (el) el.scrollIntoView({ behavior:'smooth', block:'start' });
     });
@@ -2059,7 +2069,7 @@ const Ref = {
     if (PA) PA.onclick = async () => {
       if (!PA.dataset.arm){ PA.dataset.arm = 1; PA.textContent = 'לחיצה נוספת – שליחה לכולם'; return; }
       busy(PA, true);
-      try { const r = await api('refPublishAll', S.key, st.month); toast(`נשלח ל-${r.sent.length} אנשי צוות ✓`, 'ok', 6000); this.board(); }
+      try { const r = await api('refPublishAll', S.key, st.month); toast(`נשלח ל-${r.sent.length} אנשי צוות ✓` + ((r.otWait || []).length ? ` · לא נשלח ל${r.otWait.join(', ')} – ממתין להחלטתך על שעות נוספות מעבר למכסה` : ''), 'ok', 9000); this.board(); }
       catch(e){ toast(errMsg(e), 'bad', 6000); busy(PA, false); }
     };
     $$('[data-rp]').forEach(b => b.onclick = async () => { busy(b, true); try { const f = await api('refGet', S.key, d.people[+b.dataset.rp].name, st.month); this.print(f); } catch(e){ toast(errMsg(e), 'bad'); } busy(b, false); });
@@ -2156,9 +2166,14 @@ const Ref = {
     $('#mBack').onclick = () => this.board();
     this.bindView(edit);
     if (edit) this.bindEdits();
+    $$('[data-tsk]').forEach(b => b.onclick = () => {
+      const x = (r.flags || []).find(y => y.k === b.dataset.tsk) || {};
+      Tsk.form({ who:[r.name], title: x.what || '', finding: x.detail || '', found: x.date || '', src: 'שיקוף ' + r.monthHe }, { back: () => Ref.open(r.name, r.month) });
+    });
     const P = $('#mPrint'); if (P) P.onclick = () => this.print(st.f);
     const PB = $('#mPub');
     if (PB) PB.onclick = async () => {
+      if (r.ot && r.ot.over > 0 && !r.ot.mgrOk && !r.ot.mgrNo){ const od = $('.otdec'); if (od) od.scrollIntoView({ behavior:'smooth', block:'center' }); return toast('לפני השליחה – החלט אם לאשר את השעות הנוספות שמעבר למכסה', 'bad', 6000); }
       if (!PB.dataset.arm){ PB.dataset.arm = 1; PB.textContent = 'לחיצה נוספת – שליחה לעובד'; return; }
       busy(PB, true);
       try { clearTimeout(st.timer); st.f = await api('refPublish', S.key, st.name, st.month); toast('השיקוף נשלח לעובד ✓ הוא יראה אותו בראש המסך שלו באפליקציה.', 'ok', 6000); this.renderMeet(); }
@@ -2168,8 +2183,7 @@ const Ref = {
       try { st.f = await api('refFixToggle', S.key, st.name, st.month, c.dataset.fxok, c.checked); toast(c.checked ? 'התיקון אושר ✓' : 'התיקון לא יעבור לשכר', 'ok'); this.renderMeet(); }
       catch(e){ toast(errMsg(e), 'bad', 6000); c.checked = !c.checked; }
     });
-    const OT = $('#mOt');
-    if (OT) OT.onchange = async () => { try { st.f = await api('refSetOt', S.key, st.name, st.month, OT.checked); this.renderMeet(); } catch(e){ toast(errMsg(e), 'bad'); } };
+    $$('[data-otd]').forEach(b => b.onclick = async () => { const v = b.dataset.otd; try { st.f = await api('refSetOt', S.key, st.name, st.month, v === 'yes' ? true : v === 'no' ? false : null); const y = scrollY; this.renderMeet(); scrollTo(0, y); toast(v === 'yes' ? 'השעות שמעבר למכסה אושרו ✓' : v === 'no' ? 'נרשם: לא מאושר' : 'ההחלטה בוטלה', 'ok'); } catch(e){ toast(errMsg(e), 'bad'); } });
     const D = $('#mDone');
     if (D) D.onclick = async () => {
       if (!D.dataset.arm){ D.dataset.arm = 1; D.textContent = 'לחיצה נוספת – נעילת הסיכום ושליחה לחתימת העובד'; return; }
@@ -2259,18 +2273,23 @@ const Ref = {
     const abs = Object.keys(A.absences || {}).map(x => `${esc(x)} ×${A.absences[x]}`).join(' · ');
     let h = `<section class="card"><div class="row between wrap"><div class="row" style="gap:12px">${avatar(f.photo, r.name)}<div><h2 style="margin:0">${esc(r.name)}</h2><div class="muted small">${esc(r.title)}${r.schedule ? ' · ' + esc(r.schedule) : ''}${r.standby ? ' · כוננות ' + r.standby + ' ש׳' : ''}${r.car ? ' · רכב ' + esc(r.car) : ''}</div></div></div>${stPill(f.status)}</div></section>`;
     h += `<section class="card"><h2>נוכחות ושעות נוספות</h2>
-      ${A.has ? `<div class="stats">${k(A.worked + ' / ' + A.required, 'ימי עבודה בפועל / בחודש')}${k(fmtH(A.workHours), 'שעות עבודה')}${k(A.absDays, 'ימי היעדרות')}${k(fmtH(O.done) + ' / ' + fmtH(O.quota), 'שעות נוספות / מכסה' + (O.mgrOk && O.over ? ' · באישור המנהל' : ''), O.over && !O.mgrOk ? 'bad' : 'ok')}</div>
-      <div class="hint">${abs ? 'היעדרויות: ' + abs + ' · ' : ''}${A.otDays ? `השעות הנוספות הצטברו ב-${A.otDays} ימים (${A.otMin}–${A.otMax} דק׳ ביום) · ` : ''}${A.deficit <= -1 ? `💡 חסרו ${fmtH(Math.abs(A.deficit))} ש׳ להשלמת התקן` : 'שעות התקן הושלמו ✓'}${O.over ? (O.mgrOk ? ` · ${fmtH(O.over)} ש׳ מעבר למכסה – <b>באישור מנהל המחלקה</b>` : ` · <b class="bd">${fmtH(O.over)} ש׳ מעבר למכסה – לא ישולמו ללא אישור</b>`) : ''}</div>
-      ${edit && (O.over || O.mgrOk) ? `<label class="check" style="margin-top:8px"><input type="checkbox" id="mOt" ${O.mgrOk ? 'checked' : ''}> השעות הנוספות מעבר למכסה – באישור מנהל המחלקה</label>` : ''}`
+      ${A.has ? `<div class="stats">${k(A.worked + ' / ' + A.required, 'ימי עבודה בפועל / בחודש')}${k(fmtH(A.workHours), 'שעות עבודה')}${k(A.absDays, 'ימי היעדרות')}${k(fmtH(O.done) + ' / ' + fmtH(O.quota), 'שעות נוספות / מכסה' + (O.mgrOk && O.over ? ' · באישור המנהל' : ''), O.over && O.mgrNo ? 'bad' : O.over && !O.mgrOk ? 'pending' : 'ok')}</div>
+      <div class="hint">${abs ? 'היעדרויות: ' + abs + ' · ' : ''}${A.otDays ? `השעות הנוספות הצטברו ב-${A.otDays} ימים (${A.otMin}–${A.otMax} דק׳ ביום) · ` : ''}${A.deficit <= -1 ? `💡 חסרו ${fmtH(Math.abs(A.deficit))} ש׳ להשלמת התקן` : 'שעות התקן הושלמו ✓'}${O.over ? (O.mgrOk ? ` · ${fmtH(O.over)} ש׳ מעבר למכסה – <b>באישור מנהל המחלקה</b>` : O.mgrNo ? ` · ${fmtH(O.over)} ש׳ מעבר למכסה – <b>לא אושרו</b>` : ` · ${fmtH(O.over)} ש׳ מעבר למכסה – <b>ממתין להחלטת מנהל המחלקה</b>`) : ''}</div>
+      ${edit && O.over ? `<div class="otdec ${O.mgrOk || O.mgrNo ? '' : 'need'}"><b>⚖️ ${fmtH(O.over)} ש׳ מעבר למכסה – ההחלטה שלך${O.mgrOk || O.mgrNo ? '' : ' (נדרשת לפני השליחה)'}</b>
+        <div class="row wrap" style="gap:8px;margin-top:6px"><button class="btn small ${O.mgrOk ? 'ok' : ''}" data-otd="yes">${O.mgrOk ? '✓ ' : ''}מאשר</button><button class="btn small ${O.mgrNo ? 'bad' : ''}" data-otd="no">${O.mgrNo ? '✓ ' : ''}לא מאשר</button>${O.mgrOk || O.mgrNo ? '<button class="link small" data-otd="">ביטול ההחלטה</button>' : ''}</div></div>` : ''}`
       : '<div class="alert warn">לא נקלט עדיין דוח נוכחות מעוקץ לחודש זה.</div>'}</section>`;
-    if (F) {
+    if (F && F.cluster) {
+      h += `<section class="card"><h2>פעילות בשטח <span class="muted small">שירת הים · לפי אשכול</span></h2>
+        <div class="stats">${k(esc(F.cluster), 'האשכול')}${k(F.assigned || '—', 'עסקים באשכול')}${k(A.worked, 'משמרות בחודש')}${k(fmtH(F.hours), 'שעות באשכול')}</div>
+        <div class="rstrip">🏬 הדיווח בשירת הים נעשה לפי אשכול ולא לפי עסק, כי כל העסקים נמצאים באותו מתחם. כל משמרת בשעון – נוכחות בכל עסקי האשכול.</div></section>`;
+    } else if (F) {
       h += `<section class="card"><h2>פעילות בשטח <span class="muted small">שירת הים</span></h2>
         <div class="stats">${k(fmtH(F.hours), 'שעות בעסקים')}${k(F.pct + '%', 'מתוך שעות העבודה', F.pct < 40 ? 'pending' : '')}${k(F.visits, 'ביקורות · ' + F.days + ' ימים')}${k(F.visitedAssigned + ' / ' + F.assigned, 'עסקים בפיקוחך שבוקרו')}</div>
         <div class="rstrip">⏱️ <b>${F.pct}%</b> משעות העבודה בעסקים. <b>${Math.max(0, 100 - F.pct)}%</b> הנותרים – נסיעות בין עסקים, עבודה משרדית, ישיבות, הכנת דוחות וכד׳.</div>
         <div class="rstrip">קצב יום ממוצע: מהכניסה בשעון לביקורת הראשונה <b>${hmS(F.gapIn)}</b> · מהביקורת האחרונה ליציאה <b>${hmS(F.gapOut)}</b> · משך ביקורת חציוני <b>${F.median} דק׳</b> · תדירות: ${F.freq.more} עסקים 3+ פעמים, ${F.freq.two} פעמיים, ${F.freq.one} פעם אחת</div></section>`;
     }
     if (r.days && r.days.length) h += `<section class="card"><h2>יומן החודש</h2>${this.timeline(r)}</section>`;
-    if (F) {
+    if (F && !F.cluster) {
       h += `<section class="card"><div class="rgrid2"><div><h2>העסקים עם הכי הרבה זמן ביקורת</h2>
         <table class="rt2"><tr><th>עסק</th><th>ביקורים</th><th>שעות</th></tr>${F.top.map(t => `<tr><td>${esc(t[0])}</td><td>${t[1]}</td><td>${fmtH(t[2])}</td></tr>`).join('')}</table></div>
         <div><h2>עסקים בפיקוחך שלא בוקרו החודש ${F.notVisited.length ? `<span class="count">${F.notVisited.length}</span>` : ''}</h2>${F.notVisited.length ? F.notVisited.map(x => `<span class="rnv">${esc(x)}</span>`).join('') : (F.assigned ? '<p class="muted">כל העסקים בפיקוחך בוקרו ✓</p>' : '<p class="muted">לא הוזנה רשימת עסקים בפיקוח (לשונית "עסקים בפיקוח").</p>')}</div></div>
@@ -2330,7 +2349,8 @@ const Ref = {
     const autos = fl.filter(x => x.kind === 'auto').sort((x, y) => String(x.date).localeCompare(String(y.date)));
     if (emp) fl = fl.filter(x => x.kind !== 'auto');
     const fixNo = (F && F.summary && F.summary.fixNo) || [], mgrFix = !emp && this.st.mgrView && F && F.status === RST.MGR;
-    const edBtn = x => edMode ? ` <button class="link small redb" data-edk="${esc(x.k)}" title="עריכת הממצא">✏️</button>` : '';
+    const edBtn = x => (edMode ? ` <button class="link small redb" data-edk="${esc(x.k)}" title="עריכת הממצא">✏️</button>` : '')
+      + (!emp && this.st.mgrView && x.kind !== 'bonus' ? ` <button class="link small redb" data-tsk="${esc(x.k)}" title="הפוך למשימה">📋 למשימה</button>` : '');
     const mgrN = x => x.mgrNote ? `<div class="rmgr">💬 <b>הסבר ההנהלה:</b> ${esc(x.mgrNote)}</div>` : '';
     const editor = x => {
       if (!edMode || this.st.editK !== x.k) return '';
@@ -2447,7 +2467,10 @@ const Ref = {
       <h2>נוכחות ושעות נוספות</h2>
       <div class="k">${k(A.worked + ' / ' + A.required, 'ימי עבודה בפועל<br>מתוך ימי העבודה בחודש')}${k(fmtH(A.workHours), 'שעות עבודה<br>' + fmtH(A.regular) + ' רגילות + ' + fmtH(A.ot125 + A.ot150) + ' נוספות')}${k(A.absDays, 'ימי היעדרות<br>' + (abs || 'אין'))}${k(fmtH(O.done) + ' / ' + fmtH(O.quota), 'שעות נוספות / מכסה<br>' + (O.over ? fmtH(O.over) + ' מעבר למכסה' : 'בתוך המכסה ✓'), O.over ? 'bd' : 'ok')}</div>
       <div class="note">${A.otDays ? `השעות הנוספות הצטברו ב-${A.otDays} ימים (${A.otMin}–${A.otMax} דק׳ ביום). ` : ''}${A.deficit <= -1 ? `חסרו ${fmtH(Math.abs(A.deficit))} ש׳ להשלמת התקן החודשי.` : 'שעות התקן הושלמו ✓'}${O.over && O.mgrOk ? ' · השעות מעבר למכסה – באישור מנהל המחלקה.' : ''}</div>
-      ${F ? `<h2>פעילות בשטח <small>לפי שירת הים</small></h2>
+      ${F && F.cluster ? `<h2>פעילות בשטח <small>שירת הים – לפי אשכול</small></h2>
+      <div class="k">${k(esc(F.cluster), 'האשכול')}${k(F.assigned || '—', 'עסקים באשכול')}${k(A.worked, 'משמרות בחודש')}${k(fmtH(F.hours), 'שעות באשכול')}</div>
+      <div class="strip">הדיווח בשירת הים נעשה לפי אשכול, כי כל העסקים באותו מתחם. כל משמרת בשעון – נוכחות בכל עסקי האשכול.</div>` : ''}
+      ${F && !F.cluster ? `<h2>פעילות בשטח <small>לפי שירת הים</small></h2>
       <div class="k">${k(fmtH(F.hours), 'שעות בעסקים')}${k(F.pct + '%', 'מתוך שעות העבודה', F.pct < 40 ? 'wr' : '')}${k(F.visits, 'ביקורות ב-' + F.days + ' ימים<br>חציון ' + F.median + ' דק׳ לביקורת')}${k(F.visitedAssigned + ' / ' + F.assigned, 'עסקים בפיקוחך שבוקרו')}</div>
       <div class="strip"><b>${F.pct}%</b> משעות העבודה בעסקים · <b>${Math.max(0, 100 - F.pct)}%</b> הנותרים: נסיעות בין עסקים, עבודה משרדית, ישיבות וכד׳</div>
       <div class="strip">קצב יום ממוצע: מהכניסה בשעון לביקורת הראשונה <b>${hmS(F.gapIn)}</b> · מהביקורת האחרונה ליציאה <b>${hmS(F.gapOut)}</b> · תדירות: <b>${F.freq.more}</b> עסקים 3+ פעמים · <b>${F.freq.two}</b> פעמיים · <b>${F.freq.one}</b> פעם אחת</div>` : ''}
@@ -2786,6 +2809,166 @@ const Adm = {
         try { await api('admSetSave', S.key, it.k, el.value); it.v = el.value; ok.textContent = '✓ נשמר'; ok.className = 'aok ok'; }
         catch(e){ ok.textContent = ''; toast(errMsg(e), 'bad', 6000); el.value = it.v; }
       };
+    });
+  }
+};
+
+const TSS = { NEW:'טרם החל טיפול', WORK:'בטיפול', EXT:'ממתין לגורם חיצוני', WAIT:'ממתין לאישור מנהל', DONE:'הושלם' };
+const Tsk = {
+  st: { d:null, m:null, f:{ who:'', status:'open', urg:'' }, open:{}, form:null },
+  uCls: u => u === 'דחופה' ? 'bad' : u === 'גבוהה' ? 'pending' : '',
+  sCls: s => s === TSS.DONE ? 'ok' : s === TSS.WAIT ? 'pending' : '',
+  days(a, b){ const p = x => { const q = String(x).split('-').map(Number); return Date.UTC(q[0], q[1] - 1, q[2]); }; return Math.round((p(a) - p(b)) / 864e5); },
+  dueTxt(t, today){
+    if (!t.due) return '';
+    if (t.status === TSS.DONE) return 'מועד: ' + heDate(t.due);
+    const d = this.days(t.due, today);
+    return d < 0 ? `⚠️ באיחור ${-d === 1 ? 'יום' : -d + ' ימים'} (המועד: ${heDate(t.due)})` : d === 0 ? '⏰ המועד היום' : d === 1 ? '⏰ המועד מחר' : 'עד ' + heDate(t.due) + ` (${dayName(t.due)})`;
+  },
+  sort(L){
+    const U = { 'דחופה':0, 'גבוהה':1, 'רגילה':2 };
+    return L.slice().sort((a, b) => (a.status === TSS.DONE) - (b.status === TSS.DONE) || (b.late ? 1 : 0) - (a.late ? 1 : 0) || (U[a.urg] - U[b.urg]) || String(a.due || '9999').localeCompare(String(b.due || '9999')));
+  },
+  head(t, sub, backId){ return `<header class="top"><div class="hrow"><div><h1>${t}</h1><p>${sub || ''}</p></div>${logoImg('logo')}</div><button class="link light" id="${backId}">→ חזרה</button></header>`; },
+  ntfHtml(L){
+    const u = (L || []).filter(n => !n.read).slice(0, 8);
+    return u.length ? `<section class="card tntf"><h2>🔔 עדכונים חדשים <span class="count">${u.length}</span></h2>${u.map(n => `<div class="tn"><span class="muted small">${esc(n.at)}</span> ${esc(n.text)}</div>`).join('')}</section>` : '';
+  },
+  sumLine(t, today, showWho){
+    return `<div class="row between wrap" style="gap:6px"><b>${esc(t.title)}</b><span class="row" style="gap:6px">${t.urg !== 'רגילה' ? `<span class="badge ${this.uCls(t.urg)}">${esc(t.urg)}</span>` : ''}<span class="badge ${this.sCls(t.status)}">${esc(t.status)}</span></span></div>
+      <div class="muted small">${showWho ? `👤 ${esc(t.who)}${t.holder ? ` (זמנית אצל ${esc(t.holder)})` : ''} · ` : ''}${t.biz ? '🏪 ' + esc(t.biz) + ' · ' : ''}<span class="${t.late ? 'bd' : ''}">${this.dueTxt(t, today)}</span>${t.recur ? ' · 🔁 ' + (t.recur === 'weekly' ? 'שבועית' : 'חודשית') : ''}${t.group ? ' · 👥 משימה משותפת' : ''}</div>`;
+  },
+  details(t){
+    return `${t.finding ? `<div class="tk"><span>הממצא${t.found ? ' (' + heDate(t.found) + ')' : ''}</span>${esc(t.finding)}</div>` : ''}
+      ${t.action ? `<div class="tk"><span>הפעולה הנדרשת</span>${esc(t.action)}</div>` : ''}
+      ${t.mgrNote ? `<div class="tk"><span>הערות מנהל</span>${esc(t.mgrNote)}</div>` : ''}
+      ${t.reply ? `<div class="tk"><span>תגובת העובד</span>${esc(t.reply)}</div>` : ''}
+      ${(t.files || []).length ? `<div class="tk"><span>קבצים</span>${t.files.map(f => `<a href="${esc(f.url)}" target="_blank">📎 ${esc(f.name)}</a>`).join(' · ')}</div>` : ''}
+      <div class="muted small">נפתחה ${heDate(t.opened)}${t.doneAt ? ' · דווח כבוצע ' + heDate(t.doneAt) : ''}${t.closedAt ? ' · נסגרה ' + heDate(t.closedAt) : ''}</div>
+      ${(t.log || []).length ? `<details class="tlog"><summary>יומן המשימה (${t.log.length})</summary>${t.log.slice().reverse().map(l => `<div>${esc(l.at)} · ${esc(l.by)} · ${esc(l.t)}</div>`).join('')}</details>` : ''}`;
+  },
+
+
+  async board(){
+    app.innerHTML = loading();
+    try { this.st.d = await api('tskBoard', S.key); } catch(e){ app.innerHTML = `<section class="card"><div class="alert bad">${esc(errMsg(e))}</div></section>`; return; }
+    this.renderBoard();
+    if ((this.st.d.ntf || []).some(n => !n.read)) api('ntfMgrRead', S.key).catch(() => {});
+    Live.set(() => Live.keepA(async () => { const d = await api('tskBoard', S.key); if (JSON.stringify(d.list) === JSON.stringify(this.st.d.list)) return; this.st.d = d; this.renderBoard(); }), () => !!$('#tskNew'));
+  },
+  renderBoard(){
+    const d = this.st.d, F = this.st.f, today = d.today;
+    const open = d.list.filter(t => t.status !== TSS.DONE);
+    let L = d.list.filter(t => (!F.who || t.who === F.who || t.holder === F.who) && (!F.urg || t.urg === F.urg)
+      && (F.status === 'all' || (F.status === 'open' ? t.status !== TSS.DONE : F.status === 'late' ? t.late : t.status === F.status)));
+    L = this.sort(L);
+    const st = (n, l, c, f) => `<button class="stat ${c || ''}" data-tf="${f}" style="cursor:pointer;border:0"><b>${n}</b><span>${l}</span></button>`;
+    app.innerHTML = this.head('📋 משימות', 'הקצאה, מעקב ואישור סגירה', 'tBack') + this.ntfHtml(d.ntf) + `
+      <section class="card"><div class="stats">${st(open.length, 'פתוחות', '', 'open')}${st(open.filter(t => t.late).length, 'באיחור', 'bad', 'late')}${st(open.filter(t => t.status === TSS.WAIT).length, 'ממתינות לאישורך', 'pending', TSS.WAIT)}${st(open.filter(t => t.urg === 'דחופה').length, 'דחופות', '', 'urgent')}</div>
+        <button class="btn primary wide" id="tskNew" style="margin-top:10px">+ משימה חדשה</button></section>
+      <section class="card"><div class="row wrap" style="gap:8px">
+        <select id="tfWho"><option value="">כל הצוות</option>${d.staff.map(s => `<option ${F.who === s.name ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
+        <select id="tfSt">${[['open','פתוחות'],['late','באיחור'],[TSS.WAIT,'ממתינות לאישורך'],[TSS.NEW,TSS.NEW],[TSS.WORK,TSS.WORK],[TSS.EXT,TSS.EXT],[TSS.DONE,'הושלמו'],['all','הכול']].map(o => `<option value="${esc(o[0])}" ${F.status === o[0] ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select>
+        <select id="tfU"><option value="">כל רמות הדחיפות</option>${d.urg.map(u => `<option ${F.urg === u ? 'selected' : ''}>${esc(u)}</option>`).join('')}</select></div>
+        <div style="margin-top:10px">${L.length ? L.map(t => `<div class="item tcard ${t.late ? 'tlate' : ''}" data-tid="${esc(t.id)}">${this.sumLine(t, today, true)}
+          ${this.st.open[t.id] ? `<div class="tdet">${this.details(t)}
+            ${t.status === TSS.WAIT ? `<div class="tact"><textarea data-tnote="${esc(t.id)}" rows="2" placeholder="הערה (רשות באישור, חובה בהחזרה לטיפול)"></textarea>
+              <div class="row wrap" style="gap:8px"><button class="btn ok small" data-tclose="${esc(t.id)}">✓ אישור סגירה</button><button class="btn small" data-treo="${esc(t.id)}">↩ החזרה לטיפול</button></div></div>` : ''}
+            <div class="row wrap" style="gap:8px;margin-top:8px">${t.status !== TSS.DONE ? `<button class="btn small" data-tedit="${esc(t.id)}">✏️ עריכה</button>` : `<button class="btn small" data-treo2="${esc(t.id)}">↩ פתיחה מחדש</button>`}<button class="link small" data-tdel="${esc(t.id)}">🗑 מחיקה</button></div></div>` : ''}</div>`).join('') : '<p class="empty">אין משימות בסינון הזה.</p>'}</div></section>`;
+    $('#tBack').onclick = () => Mgr.start();
+    $('#tskNew').onclick = () => this.form({}, { back: () => this.board() });
+    $('#tfWho').onchange = e => { F.who = e.target.value; this.renderBoard(); };
+    $('#tfSt').onchange = e => { F.status = e.target.value; this.renderBoard(); };
+    $('#tfU').onchange = e => { F.urg = e.target.value; this.renderBoard(); };
+    $$('[data-tf]').forEach(b => b.onclick = () => { const v = b.dataset.tf; if (v === 'urgent'){ F.urg = 'דחופה'; F.status = 'open'; } else { F.status = v; F.urg = ''; } this.renderBoard(); });
+    $$('[data-tid]').forEach(c => c.onclick = e => { if (e.target.closest('button,textarea,a,select,input,details')) return; const id = c.dataset.tid; this.st.open[id] = !this.st.open[id]; const y = scrollY; this.renderBoard(); scrollTo(0, y); });
+    const act = async (fn, btn) => { busy(btn, true); try { this.st.d = await fn(); const y = scrollY; this.renderBoard(); scrollTo(0, y); } catch(e){ toast(errMsg(e), 'bad', 6000); busy(btn, false); } };
+    $$('[data-tclose]').forEach(b => b.onclick = () => { const id = b.dataset.tclose, n = $(`[data-tnote="${id}"]`); act(() => api('tskDecide', S.key, id, 'close', n ? n.value : ''), b).then(() => toast('המשימה נסגרה ✓ העובד עודכן', 'ok')); });
+    $$('[data-treo]').forEach(b => b.onclick = () => { const id = b.dataset.treo, n = $(`[data-tnote="${id}"]`); if (!n || !n.value.trim()) return toast('נא לכתוב בהערה מה עוד נדרש', 'bad'); act(() => api('tskDecide', S.key, id, 'reopen', n.value), b); });
+    $$('[data-treo2]').forEach(b => b.onclick = () => { const r = prompt('מה עוד נדרש? (העובד יקבל את ההערה)'); if (r && r.trim()) act(() => api('tskDecide', S.key, b.dataset.treo2, 'reopen', r), b); });
+    $$('[data-tedit]').forEach(b => b.onclick = () => { const t = this.st.d.list.find(x => x.id === b.dataset.tedit); this.form(Object.assign({}, t, { who:[t.who] }), { back: () => this.board(), id: t.id }); });
+    $$('[data-tdel]').forEach(b => b.onclick = () => { if (!b.dataset.arm){ b.dataset.arm = 1; b.textContent = 'לחיצה נוספת – מחיקה'; return; } act(() => api('tskDecide', S.key, b.dataset.tdel, 'delete', ''), b); });
+  },
+  async form(t, opts){
+    opts = opts || {};
+    if (!this.st.d){ app.innerHTML = loading(); try { this.st.d = await api('tskBoard', S.key); } catch(e){ return toast(errMsg(e), 'bad', 6000); } }
+    const d = this.st.d, edit = !!opts.id, who = t.who || [];
+    const bizFor = names => d.bizs.filter(b => !names.length || names.indexOf(b.insp) >= 0).map(b => b.name).filter((x, i, A) => A.indexOf(x) === i);
+    app.innerHTML = this.head(edit ? '✏️ עריכת משימה' : '+ משימה חדשה', t.src ? 'מתוך ' + esc(t.src) : '', 'tfBack') + `
+      <section class="card tform">
+        <div class="lbl2">אחראי${edit ? '' : ' (אפשר לבחור כמה – כל אחד יקבל עותק משלו)'}</div>
+        <div class="tpick">${d.staff.map(s => `<label class="check"><input type="${edit ? 'radio' : 'checkbox'}" name="tw" value="${esc(s.name)}" ${who.indexOf(s.name) >= 0 ? 'checked' : ''}> ${esc(s.name)} <span class="muted small">${esc(s.title)}</span></label>`).join('')}</div>
+        <label>כותרת המשימה<input id="tT" value="${esc(t.title || '')}" maxlength="200"></label>
+        <label>בית העסק (רשות)<input id="tB" list="tBl" value="${esc(t.biz || '')}" placeholder="משימה כללית – להשאיר ריק"><datalist id="tBl">${bizFor(who).map(b => `<option value="${esc(b)}">`).join('')}</datalist></label>
+        <div class="agrid"><label>תאריך גילוי הממצא<input type="date" id="tFd" value="${esc(t.found || '')}"></label>
+          <label>מועד אחרון לביצוע<input type="date" id="tDue" value="${esc(t.due || '')}"></label>
+          <label>דחיפות<select id="tU">${d.urg.map(u => `<option ${(t.urg || 'רגילה') === u ? 'selected' : ''}>${esc(u)}</option>`).join('')}</select></label>
+          <label>חזרה<select id="tR"><option value="">חד-פעמית</option><option value="weekly" ${t.recur === 'weekly' ? 'selected' : ''}>כל שבוע</option><option value="monthly" ${t.recur === 'monthly' ? 'selected' : ''}>כל חודש</option></select></label></div>
+        <label>פירוט הממצא או הליקוי<textarea id="tFi" rows="3">${esc(t.finding || '')}</textarea></label>
+        <label>הפעולה הנדרשת מהמפקח<textarea id="tA" rows="3">${esc(t.action || '')}</textarea></label>
+        <label>הערות מנהל (רשות)<textarea id="tN" rows="2">${esc(t.mgrNote || '')}</textarea></label>
+        <p class="hint">${edit ? 'העובד יקבל התראה על השינוי.' : 'העובד יקבל התראה באפליקציה. במשימה דחופה – גם במייל.'}</p>
+        <button class="btn primary wide" id="tSave">${edit ? 'שמירת השינויים' : '📤 שליחת המשימה'}</button></section>`;
+    $('#tfBack').onclick = () => (opts.back || (() => this.board()))();
+    $$('[name=tw]').forEach(c => c.onchange = () => { const names = $$('[name=tw]').filter(x => x.checked).map(x => x.value); $('#tBl').innerHTML = bizFor(names).map(b => `<option value="${esc(b)}">`).join(''); });
+    $('#tSave').onclick = async () => {
+      const names = $$('[name=tw]').filter(x => x.checked).map(x => x.value);
+      const data = { who: edit ? names[0] : names, title: $('#tT').value.trim(), biz: $('#tB').value.trim(), found: $('#tFd').value, due: $('#tDue').value,
+        urg: $('#tU').value, recur: $('#tR').value, finding: $('#tFi').value.trim(), action: $('#tA').value.trim(), mgrNote: $('#tN').value.trim(), src: t.src || '' };
+      if (!names.length) return toast('נא לבחור אחראי', 'bad');
+      if (data.title.length < 2) return toast('נא לכתוב כותרת', 'bad');
+      const b = $('#tSave'); busy(b, true);
+      try {
+        this.st.d = edit ? await api('tskEdit', S.key, opts.id, data) : await api('tskCreate', S.key, data);
+        toast(edit ? 'נשמר ✓' : (names.length > 1 ? `נשלחו ${names.length} משימות ✓` : 'המשימה נשלחה ✓'), 'ok', 5000);
+        (opts.back || (() => this.board()))();
+      } catch(e){ toast(errMsg(e), 'bad', 6000); busy(b, false); }
+    };
+  },
+
+
+  slot(d){
+    const T = d.tasks;
+    if (!T || (!T.open && !T.unread)) return '';
+    return `<section class="card tslot ${T.late ? 'late' : ''}"><div class="row between wrap"><div><h2 style="margin:0">📋 המשימות שלי</h2>
+      <div class="muted small">${T.open ? `${T.open} פתוחות` : 'אין משימות פתוחות'}${T.late ? ` · <b class="bd">${T.late} באיחור</b>` : ''}${T.unread ? ` · 🔔 ${T.unread} עדכונים חדשים` : ''}</div></div>
+      <button class="btn small primary" id="tMine">לצפייה ←</button></div></section>`;
+  },
+  async mine(){
+    app.innerHTML = loading();
+    try { this.st.m = await api('tskMine', S.me.name, S.me.code); } catch(e){ toast(errMsg(e), 'bad', 6000); return Emp.render(); }
+    this.renderMine();
+    if ((this.st.m.ntf || []).some(n => !n.read)) api('ntfRead', S.me.name, S.me.code).catch(() => {});
+    Live.set(() => Live.keepA(async () => { const m = await api('tskMine', S.me.name, S.me.code); if (JSON.stringify(m.list) === JSON.stringify(this.st.m.list)) return; this.st.m = m; this.renderMine(); }), () => !!$('#tskMine'));
+  },
+  renderMine(){
+    const m = this.st.m, today = m.today, L = this.sort(m.list), open = L.filter(t => t.status !== TSS.DONE), done = L.filter(t => t.status === TSS.DONE).slice(0, 10);
+    const one = t => `<div class="item tcard ${t.late ? 'tlate' : ''}" data-tmid="${esc(t.id)}">${this.sumLine(t, today, false)}${t.held ? '<div class="small" style="color:#b54708">🔄 הועברה אליך זמנית בזמן חופשת ' + esc(t.who) + '</div>' : ''}
+      ${this.st.open[t.id] || t.late || t.urg === 'דחופה' ? `<div class="tdet">${this.details(t)}
+        ${t.status !== TSS.DONE ? `<div class="tact">${t.status === TSS.WAIT ? '<div class="alert info small">דיווחת שסיימת – ממתין לאישור מנהל המחלקה.</div>' : `
+          <label>מצב הטיפול<select data-tst="${esc(t.id)}">${m.statuses.filter(s => s !== TSS.WAIT).map(s => `<option ${t.status === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label>`}
+          <label>מה עשיתי / עדכון<textarea data-trp="${esc(t.id)}" rows="2" placeholder="תיאור קצר של הטיפול">${esc(t.reply || '')}</textarea></label>
+          <div class="row wrap" style="gap:8px"><button class="btn small" data-tsv="${esc(t.id)}">שמירת עדכון</button>
+            ${t.status !== TSS.WAIT ? `<button class="btn ok small" data-tdn="${esc(t.id)}">✓ סיימתי – לאישור המנהל</button>` : ''}
+            <label class="link small" style="cursor:pointer">📎 צירוף תמונה / מסמך<input type="file" hidden accept="${ACCEPT}" data-tfile="${esc(t.id)}"></label></div></div>` : ''}</div>` : ''}</div>`;
+    app.innerHTML = this.head('📋 המשימות שלי', esc(S.me.name), 'tmBack') + `<div id="tskMine"></div>` + this.ntfHtml(m.ntf) + `
+      <section class="card"><h2>פתוחות ${open.length ? `<span class="count">${open.length}</span>` : ''}</h2>${open.length ? open.map(one).join('') : '<p class="empty">אין משימות פתוחות ✓</p>'}</section>
+      ${done.length ? `<section class="card"><h2>הושלמו לאחרונה</h2>${done.map(one).join('')}</section>` : ''}`;
+    $('#tmBack').onclick = () => Emp.load();
+    $$('[data-tmid]').forEach(c => c.onclick = e => { if (e.target.closest('button,textarea,a,select,input,label,details')) return; const id = c.dataset.tmid; this.st.open[id] = !this.st.open[id]; const y = scrollY; this.renderMine(); scrollTo(0, y); });
+    const send = async (id, status, btn) => {
+      const rp = $(`[data-trp="${id}"]`), sel = $(`[data-tst="${id}"]`);
+      busy(btn, true);
+      try { this.st.m = await api('tskReport', S.me.name, S.me.code, id, { status: status || (sel ? sel.value : ''), reply: rp ? rp.value : '' }); this.st.open[id] = true; const y = scrollY; this.renderMine(); scrollTo(0, y); toast(status === TSS.WAIT ? 'נשלח לאישור מנהל המחלקה ✓' : 'נשמר ✓', 'ok'); }
+      catch(e){ toast(errMsg(e), 'bad', 6000); busy(btn, false); }
+    };
+    $$('[data-tsv]').forEach(b => b.onclick = () => send(b.dataset.tsv, '', b));
+    $$('[data-tdn]').forEach(b => b.onclick = () => send(b.dataset.tdn, TSS.WAIT, b));
+    $$('[data-tst]').forEach(s => s.onchange = () => send(s.dataset.tst, s.value, s));
+    $$('[data-tfile]').forEach(inp => inp.onchange = async () => {
+      const f = inp.files[0]; if (!f) return;
+      try { toast('מעלה…', 'ok', 2500); this.st.m = await api('tskFile', S.me.name, S.me.code, inp.dataset.tfile, await fileToPayload(f)); this.st.open[inp.dataset.tfile] = true; this.renderMine(); toast('הקובץ צורף ✓', 'ok'); }
+      catch(e){ toast(errMsg(e), 'bad', 6000); }
     });
   }
 };
@@ -3490,6 +3673,18 @@ const RefMock = (() => {
   };
 })();
 Object.assign(Mock, RefMock);
+Object.assign(Mock, (() => {
+  const L = [], T = () => isoDate(new Date());
+  const board = () => ({ list: L.map(t => Object.assign({}, t, { late: t.status !== TSS.DONE && t.due && t.due < T() })), staff: [{ name:'משה אברהם', title:'מפקח הכשרות' }, { name:'שרה מזרחי', title:'רכזת' }], bizs: [], today: T(), urg: ['רגילה','גבוהה','דחופה'], statuses: Object.values(TSS), ntf: [] });
+  return {
+    tskBoard: () => board(),
+    tskCreate: (k, d) => { (Array.isArray(d.who) ? d.who : [d.who]).forEach((w, i) => L.push(Object.assign({}, d, { id:'T' + Date.now() + i, who:w, status:TSS.NEW, opened:T(), files:[], log:[] }))); return board(); },
+    tskEdit: (k, id, d) => { Object.assign(L.find(t => t.id === id), d); return board(); },
+    tskDecide: (k, id, how) => { const t = L.find(x => x.id === id); if (how === 'delete') L.splice(L.indexOf(t), 1); else t.status = how === 'close' ? TSS.DONE : TSS.WORK; return board(); },
+    ntfMgrRead: () => ({ ok:true }), ntfRead: () => ({ ok:true }),
+    tskMine: () => ({ list: [], ntf: [], today: T(), statuses: Object.values(TSS).slice(0, 4) })
+  };
+})());
 
 
 if (DEMO){
