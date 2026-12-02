@@ -14,6 +14,9 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+<link rel="dns-prefetch" href="https://script.googleusercontent.com">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@500;700;900&family=Assistant:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -38,6 +41,7 @@
   .muted{color:var(--muted);font-size:14px}
   .small{font-size:13px}
   label{display:block;font-size:14px;font-weight:600;margin-bottom:12px}
+  .a2hs{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:50;background:#1f3a5f;color:#fff;border-radius:14px;padding:14px 44px 14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.25);font-size:15px;line-height:1.6}.a2hs b{display:inline}.a2hs span{display:block;margin-top:4px;color:#dbe5f3}.a2hs button{position:absolute;top:8px;right:8px;background:none;border:0;color:#fff;font-size:18px;padding:6px;margin:0;width:auto;min-height:0;box-shadow:none}
   .pw{position:relative;display:block}.pw input{padding-inline-end:44px}.pweye{position:absolute;inset-inline-end:4px;top:50%;transform:translateY(-50%);background:none;border:0;padding:6px;cursor:pointer;color:#6b7788;line-height:0;margin:0;width:auto;min-height:0;box-shadow:none}.pweye:hover{color:#1f3a5f}.pweye svg{width:22px;height:22px}
   input,select,textarea{display:block;width:100%;margin-top:5px;font:inherit;font-weight:400;padding:11px 12px;border:1px solid #cfd4dc;border-radius:10px;background:#fff;color:var(--ink)}
   input:focus,select:focus,textarea:focus{outline:2px solid #9bb4d6;border-color:var(--pri2)}
@@ -658,6 +662,7 @@ function api(fn, ...args){
   if (DEMO) return new Promise((res, rej) => setTimeout(() => {
     try { res(JSON.parse(JSON.stringify(Mock[fn](...args)))); } catch(e){ rej(e); }
   }, 220));
+  if (!API_READ.test(fn) && typeof S !== 'undefined') S.refMemo = null;
   if (GH) return ghCall(fn, args);
   return new Promise((res, rej) => google.script.run.withSuccessHandler(res).withFailureHandler(rej)[fn](...args));
 }
@@ -905,13 +910,18 @@ const Emp = {
   async start(){
     S.token = null; S.editing = null;
     const saved = store.get('ot_me');
-    if (saved && BOOT.u){
-      try {
-        const who = await api('whoByToken', BOOT.u);
-        if (who && JSON.parse(saved).name !== who){ store.del('ot_me'); return this.login(); }
-      } catch(e){}
+    if (saved){
+      let me = null;
+      try { me = JSON.parse(saved); me.code = withDev(me.code); } catch(e){ store.del('ot_me'); return this.login(); }
+      const chk = BOOT.u ? api('whoByToken', BOOT.u).catch(() => null) : null;
+      S.me = me;
+      const ld = this.load();
+      if (chk){
+        const who = await chk;
+        if (who && me.name !== who){ await ld; store.del('ot_me'); Cache.clear(); S.me = null; Live.fn = null; return this.login(); }
+      }
+      return await ld;
     }
-    if (saved){ try { S.me = JSON.parse(saved); S.me.code = withDev(S.me.code); return await this.load(); } catch(e){ store.del('ot_me'); } }
     return this.login();
   },
 
@@ -2400,7 +2410,9 @@ const Ref = {
     const slot = $('#refSlot');
     if (!slot || !S.me) return;
     try {
-      const list = await api('refMine', S.me.name, S.me.code);
+      const mk = S.me.name + '|' + S.month, M = S.refMemo;
+      const list = M && M.k === mk && Date.now() - M.at < 60000 ? M.v : await api('refMine', S.me.name, S.me.code);
+      S.refMemo = { k: mk, at: (M && M.k === mk && M.v === list) ? M.at : Date.now(), v: list };
       if (!list.length || !$('#refSlot')) return;
       const pend = list.find(x => x.status === RST.EMP);
       $('#refSlot').innerHTML = `<section class="card rcard ${pend ? 'pend' : ''}"><h2>📋 השיקוף החודשי שלי</h2>
@@ -3445,16 +3457,31 @@ function migrate(){
   });
 }
 
+function a2hsTip(){
+  store.set('a2hs_tip', '1');
+  const d = document.createElement('div');
+  d.className = 'a2hs';
+  d.innerHTML = '<b>📲 כדאי לשמור את האפליקציה במסך הבית</b><span>בכפתור השיתוף <b>⬆️</b> בתחתית המסך ← <b>"הוספה למסך הבית"</b>. אם יש לכם אייקון ישן – אפשר למחוק אותו.</span><button aria-label="סגירה">✕</button>';
+  d.querySelector('button').onclick = () => d.remove();
+  document.body.appendChild(d);
+  setTimeout(() => d.remove(), 30000);
+}
+
 async function boot(){
   if (BOOT.page === 'migrate'){
     try { window.top.postMessage({ t:'kashrut-migrate', dev: store.get('dev_id') || '', me: store.get('ot_me') || '', u: store.get('u') || '' }, 'https:' + '/' + '/kashrut-haifa.github.io'); } catch(e){}
     return;
   }
   app.innerHTML = loading();
+  if (GH && /[?&]from=gas/.test(location.search)){
+    try { history.replaceState(null, '', location.pathname + location.search.replace(/[?&]from=gas/, '').replace(/^&/, '?') + location.hash); } catch(e){}
+    const ios = /iPad|iPhone|iPod/.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (ios && window.navigator.standalone !== true && !store.get('a2hs_tip')) setTimeout(a2hsTip, 2500);
+  }
   if (GH) await migrate();
   S.logo = BOOT.logo || '';
   const br = api('getBranding').then(b => { S.logo = (b && b.logo) || S.logo; S.dept = (b && b.dept) || ''; if (GH && S.logo && S.logo.length < 400000) store.set('logo_c', S.logo); }).catch(() => {});
-  await Promise.race([br, new Promise(r => setTimeout(r, S.logo ? 600 : 2000))]);
+  if (!S.logo) await Promise.race([br, new Promise(r => setTimeout(r, 1500))]);
   if (BOOT.page === 'manager') Mgr.start({ focusId: BOOT.id });
   else if (BOOT.page === 'summary') Sum.show(BOOT.month);
   else if (BOOT.page === 'chair') Chair.start();
