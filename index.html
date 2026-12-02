@@ -42,6 +42,8 @@
   .small{font-size:13px}
   label{display:block;font-size:14px;font-weight:600;margin-bottom:12px}
   html,body{overflow-x:hidden;max-width:100%}
+  .redit{margin-top:8px;background:#f6f8fb;border:1px solid #dde3ea;border-radius:10px;padding:10px}.redit label{font-size:13px;margin-bottom:8px}.redit textarea,.redit input:not([type=checkbox]){width:100%}
+  .rmgr{margin-top:6px;font-size:13px;background:#fff8e6;border-radius:8px;padding:6px 8px}.redb{padding:0 4px;margin:0}
   .a2hs{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:50;background:#1f3a5f;color:#fff;border-radius:14px;padding:14px 44px 14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.25);font-size:15px;line-height:1.6}.a2hs b{display:inline}.a2hs span{display:block;margin-top:4px;color:#dbe5f3}.a2hs button{position:absolute;top:8px;right:8px;background:none;border:0;color:#fff;font-size:18px;padding:6px;margin:0;width:auto;min-height:0;box-shadow:none}
   .pw{position:relative;display:block}.pw input{padding-inline-end:44px}.pweye{position:absolute;inset-inline-end:4px;top:50%;transform:translateY(-50%);background:none;border:0;padding:6px;cursor:pointer;color:#6b7788;line-height:0;margin:0;width:auto;min-height:0;box-shadow:none}.pweye:hover{color:#1f3a5f}.pweye svg{width:22px;height:22px}
   input,select,textarea{display:block;width:100%;margin-top:5px;font:inherit;font-weight:400;padding:11px 12px;border:1px solid #cfd4dc;border-radius:10px;background:#fff;color:var(--ink)}
@@ -2153,6 +2155,7 @@ const Ref = {
       <div class="rbar noprint"><span id="mSaved" class="muted small"></span><div class="actions" style="margin:0">${actions[f.status] || ''}</div></div>`;
     $('#mBack').onclick = () => this.board();
     this.bindView(edit);
+    if (edit) this.bindEdits();
     const P = $('#mPrint'); if (P) P.onclick = () => this.print(st.f);
     const PB = $('#mPub');
     if (PB) PB.onclick = async () => {
@@ -2178,6 +2181,25 @@ const Ref = {
     if (U) U.onclick = async () => { if (!confirm('להחזיר לטיוטה? חתימת העובד (אם יש) תימחק, ויהיה צורך לחתום מחדש.')) return; try { st.f = await api('refUnlock', S.key, st.name, st.month); this.renderMeet(); } catch(e){ toast(errMsg(e), 'bad'); } };
     const G = $('#mSign');
     if (G) G.onclick = async () => { busy(G, true); try { st.f = await api('refMgrSign', S.key, st.name, st.month); toast('נחתם. השיקוף הושלם, והעובד קיבל עותק במייל.', 'ok', 6000); this.renderMeet(); } catch(e){ toast(errMsg(e), 'bad', 6000); busy(G, false); } };
+  },
+
+  bindEdits(){
+    const st = this.st;
+    const keepRender = () => { st.f.summary = JSON.parse(JSON.stringify(st.sum)); st.f.decisions = JSON.parse(JSON.stringify(st.dec)); const y = scrollY; this.renderMeet(); scrollTo(0, y); };
+    $$('[data-edk]').forEach(b => b.onclick = () => { st.editK = st.editK === b.dataset.edk ? '' : b.dataset.edk; keepRender(); });
+    $$('[data-edc]').forEach(b => b.onclick = () => { st.editK = ''; keepRender(); });
+    $$('[data-eds]').forEach(b => b.onclick = () => {
+      const k = b.dataset.eds, box = $(`[data-edbox="${k}"]`), orig = (st.f.rep.flags || []).find(x => x.k === k) || {};
+      const v = f => { const el = box.querySelector(`[data-edf="${f}"]`); return el ? (el.type === 'checkbox' ? el.checked : el.value.trim()) : undefined; };
+      const e = { what: v('what'), detail: v('detail'), note: v('note') };
+      if (e.what === orig.what) delete e.what; if (e.detail === orig.detail) delete e.detail; if (!e.note) delete e.note;
+      const ask = v('ask'); if (ask === false) e.ask = false;
+      st.sum.edits = st.sum.edits || {};
+      if (Object.keys(e).length) st.sum.edits[k] = e; else delete st.sum.edits[k];
+      st.editK = ''; this.save(); keepRender(); toast('נשמר ✓ העובד יראה את הנוסח הערוך', 'ok');
+    });
+    $$('[data-edh]').forEach(b => b.onclick = () => { st.sum.edits = st.sum.edits || {}; st.sum.edits[b.dataset.edh] = Object.assign({}, st.sum.edits[b.dataset.edh] || {}, { hide: true }); st.editK = ''; this.save(); keepRender(); });
+    $$('[data-edr]').forEach(b => b.onclick = () => { if (st.sum.edits) delete st.sum.edits[b.dataset.edr]; st.editK = ''; this.save(); keepRender(); });
   },
 
   save(){
@@ -2294,13 +2316,43 @@ const Ref = {
   },
 
   flagsHtml(r, D, emp, F){
-    const fl = r.flags || [];
+    const edMode = !emp && this.st.mgrView && F && (F.status === RST.DRAFT || F.status === RST.BACK);
+    const ED = edMode ? (this.st.sum.edits = this.st.sum.edits || {}) : {};
+    let fl = (r.flags || []).map(x => {
+      const e = ED[x.k]; if (!e) return x;
+      const o = Object.assign({}, x, { edited: 1 });
+      if (e.what) o.what = e.what; if (e.detail) o.detail = e.detail; if (e.note) o.mgrNote = e.note;
+      if (e.ask === false && ['miss', 'q', 'abs'].indexOf(o.kind) >= 0){ o.kind = 'info'; o.auto = 'לידיעה'; if (o.date) o.detail = heDate(o.date) + ' · ' + o.detail; }
+      if (e.hide) o.hidden = 1;
+      return o;
+    });
+    const hidden = fl.filter(x => x.hidden); fl = fl.filter(x => !x.hidden);
+    const autos = fl.filter(x => x.kind === 'auto').sort((x, y) => String(x.date).localeCompare(String(y.date)));
+    if (emp) fl = fl.filter(x => x.kind !== 'auto');
     const fixNo = (F && F.summary && F.summary.fixNo) || [], mgrFix = !emp && this.st.mgrView && F && F.status === RST.MGR;
+    const edBtn = x => edMode ? ` <button class="link small redb" data-edk="${esc(x.k)}" title="עריכת הממצא">✏️</button>` : '';
+    const mgrN = x => x.mgrNote ? `<div class="rmgr">💬 <b>הסבר ההנהלה:</b> ${esc(x.mgrNote)}</div>` : '';
+    const editor = x => {
+      if (!edMode || this.st.editK !== x.k) return '';
+      const e = ED[x.k] || {}, canAsk = ['miss', 'q', 'abs'].indexOf((r.flags.find(y => y.k === x.k) || {}).kind) >= 0;
+      const o0 = r.flags.find(y => y.k === x.k) || x;
+      return `<div class="redit" data-edbox="${esc(x.k)}">
+        <label>הכותרת<input data-edf="what" value="${esc(e.what || o0.what || '')}"></label>
+        <label>הפירוט<textarea data-edf="detail" rows="3">${esc(e.detail || o0.detail || '')}</textarea></label>
+        ${canAsk ? `<label class="check"><input type="checkbox" data-edf="ask" ${e.ask === false ? '' : 'checked'}> נדרשת תגובה מהעובד</label>` : ''}
+        <label>הסבר ההנהלה (יוצג לעובד – רשות)<input data-edf="note" value="${esc(e.note || '')}" placeholder="למשל: ידוע לי, אושר מראש"></label>
+        <div class="row wrap" style="gap:8px"><button class="btn small primary" data-eds="${esc(x.k)}">שמירה</button>
+          <button class="btn small" data-edh="${esc(x.k)}">🗑️ הסרת הממצא</button>
+          ${ED[x.k] ? `<button class="link small" data-edr="${esc(x.k)}">↺ שחזור הניסוח המקורי</button>` : ''}
+          <button class="link small" data-edc="1">סגירה</button></div></div>`;
+    };
     const FORGOT = ABS_T[3];
     const fixUI = (x, a) => {
       if (emp && (x.kind === 'miss' || (x.kind === 'abs' && a.type === FORGOT))){
         const rows = a.fix || (x.pairs && x.pairs.length ? x.pairs : [{ in:'', out:'' }]);
-        return `<div class="rfix"><div class="small"><b>🕘 השעות הנכונות</b> <span class="muted">${x.kind === 'abs' ? '(חובה)' : '(רשות – אם יודעים את השעה המדויקת)'}</span></div>
+        const sugOk = x.suggest && !a.fix && !a.t;
+        return `<div class="rfix"><div class="small"><b>🕘 השעות הנכונות</b> <span class="muted">${x.kind === 'abs' ? '(חובה)' : x.suggest ? '(מילאנו לפי השעון ושירת הים – בדקו ותקנו אם צריך)' : '(רשות – אם יודעים את השעה המדויקת)'}</span></div>
+          ${sugOk ? `<button class="btn small ok" data-sugok="${esc(x.k)}" style="margin:4px 0">✓ השעות המוצעות נכונות</button>` : ''}
           ${rows.map((p, i) => `<div class="rfr"><input type="time" data-fx="${esc(x.k)}" data-fi="${i}" data-fs="in" value="${esc(p.in || '')}"> <span>עד</span>
             <input type="time" data-fx="${esc(x.k)}" data-fi="${i}" data-fs="out" value="${esc(p.out || '')}">${rows.length > 1 ? `<button class="link small" data-fxdel="${esc(x.k)}" data-fi="${i}">✕</button>` : ''}</div>`).join('')}
           <button class="link small" data-fxadd="${esc(x.k)}">+ קטע נוסף (יציאה וחזרה באותו יום)</button></div>`;
@@ -2330,7 +2382,7 @@ const Ref = {
     const ans0 = ans;
     const ansF = x => ans0(x) + (x.auto ? '' : fixUI(x, D[x.k] || {}));
     const table = (rows, showWhat) => `<table class="rt3 rflag"><tr>${showWhat ? '<th>מה נמצא</th>' : ''}<th>פרטים</th><th>הסבר</th></tr>${rows.map(x => `<tr>
-      ${showWhat ? `<td><b>${esc(x.what)}</b></td>` : ''}<td>${x.date ? `<div class="rdate">${esc(dayFull(x.date))}</div>` : ''}${x.detail ? `<div class="small">${esc(x.detail)}</div>` : ''}</td><td>${ansF(x)}</td></tr>`).join('')}</table>`;
+      ${showWhat ? `<td><b>${esc(x.what)}</b>${x.edited ? ' <span class="rpill">נערך</span>' : ''}${edBtn(x)}</td>` : ''}<td>${x.date ? `<div class="rdate">${esc(dayFull(x.date))}${showWhat ? '' : edBtn(x)}</div>` : ''}${x.detail ? `<div class="small">${esc(x.detail)}</div>` : ''}${mgrN(x)}${editor(x)}</td><td>${ansF(x)}</td></tr>`).join('')}</table>`;
     let h = '';
     if (bonus.length) h += `<section class="card rbonus"><h2>🌟 כל הכבוד!</h2>${bonus.map(x => `<div class="rli2">${x.date ? `<b>${esc(dayFull(x.date))}</b> – ` : ''}${esc(x.detail)}</div>`).join('')}</section>`;
     if (abs.length) h += `<section class="card"><h2>📅 ימים ללא החתמה בשעון <span class="count">${abs.length}</span></h2>
@@ -2341,8 +2393,15 @@ const Ref = {
       ${table(miss, true)}</section>`;
     if (q.length) h += `<section class="card"><h2>🔎 ממצאים נוספים <span class="count">${q.length}</span></h2>
       <p class="hint" style="margin-top:-6px">סימון אינו מעיד בהכרח על בעיה – נשמח להסבר קצר.</p>${table(q, true)}</section>`;
-    if (info.length) h += `<section class="card"><h2>ℹ️ לידיעה</h2>${info.map(x => `<div class="rinfo"><b>${esc(x.what)}</b> <span class="rpill ok">${esc(x.auto)}</span><div class="small">${esc(x.detail)}</div></div>`).join('')}</section>`;
-    if (!fl.length) h += `<section class="card"><p class="empty">לא נמצאו ממצאים ✓</p></section>`;
+    if (info.length) h += `<section class="card"><h2>ℹ️ לידיעה</h2>${info.map(x => `<div class="rinfo"><b>${esc(x.what)}</b> <span class="rpill ok">${esc(x.auto)}</span>${x.edited ? ' <span class="rpill">נערך</span>' : ''}${edBtn(x)}<div class="small">${esc(x.detail)}</div>${mgrN(x)}${editor(x)}</div>`).join('')}</section>`;
+    if (!emp && autos.length) h += `<section class="card"><h2>🤖 השעון הובן אוטומטית <span class="count">${autos.length}</span></h2>
+      <p class="hint" style="margin-top:-6px">ימים שבהם ההחתמות בעוקץ לא היו תקינות, והמערכת הבינה לבד מה קרה, בלי לשאול את העובד. העובד לא רואה את הרשימה הזו.</p>
+      ${autos.map(x => `<div class="rinfo"><b>${esc(dayFull(x.date))}</b> <span class="muted small">· ${esc(x.detail)}</span>
+        ${x.pay ? (F && F.status !== RST.SENT ? `<label class="check" style="margin:4px 0 0"><input type="checkbox" data-fxok="${esc(x.k)}" ${fixNo.indexOf(x.k) < 0 ? 'checked' : ''}> לעדכן בשכר (עוקץ לא ספר את השעות של היום הזה)</label>`
+          : `<div class="small">${fixNo.indexOf(x.k) < 0 ? '✓ עודכן בשכר' : 'לא עודכן בשכר'}</div>`) : ''}</div>`).join('')}</section>`;
+    if (edMode && hidden.length) h += `<section class="card"><h2>🗑️ יוסרו לפני השליחה <span class="count">${hidden.length}</span></h2>
+      ${hidden.map(x => `<div class="rinfo" style="opacity:.6"><b>${esc(x.what)}</b>${x.date ? ' · ' + esc(dayFull(x.date)) : ''} <button class="link small" data-edr="${esc(x.k)}">↺ החזרה</button></div>`).join('')}</section>`;
+    if (!fl.length && !hidden.length) h += `<section class="card"><p class="empty">לא נמצאו ממצאים ✓</p></section>`;
     return h;
   },
 
@@ -2379,7 +2438,7 @@ const Ref = {
     }).join('');
     const D0 = f.decisions || {};
     const ansT = x => { const a = D0[x.k] || {}; return [x.auto ? `<span class="flag g">${esc(x.auto)}</span>` : '', a.type ? `<b>${esc(a.type)}</b>` : '', esc(a.d || ''), esc(a.t || ''), (a.files || []).length ? '📎 אישור מצורף' : ''].filter(Boolean).join(' · '); };
-    const flags = (r.flags || []).filter(x => x.kind !== 'info').map(x => `<tr><td>${esc(x.what)}</td><td>${x.date ? `<b>${esc(dayFull(x.date))}</b><br>` : ''}${esc(x.detail)}</td><td class="w">${ansT(x)}</td></tr>`).join('');
+    const flags = (r.flags || []).filter(x => x.kind !== 'info' && x.kind !== 'auto').map(x => `<tr><td>${esc(x.what)}</td><td>${x.date ? `<b>${esc(dayFull(x.date))}</b><br>` : ''}${esc(x.detail)}</td><td class="w">${ansT(x)}</td></tr>`).join('');
     const prev = (f.prevTasks || []).filter(t => t.t);
     const page1 = `<div class="a4p">
       <div class="band"><div><h1>שיקוף אישי חודשי · ${esc(r.monthHe)}</h1><div class="s">${esc(S.dept || 'מחלקת הכשרות – המועצה הדתית חיפה')} · נתוני שעון הנוכחות${F ? ' ושירת הים' : ''}</div></div>${S.logo ? `<div class="lg"><img src="${esc(S.logo)}"></div>` : ''}</div><div class="gold"></div>
@@ -2461,6 +2520,7 @@ const Ref = {
       const redraw = () => { const nt = $('#eNote') ? $('#eNote').value : ''; const y = scrollY; draw(); if ($('#eNote')) $('#eNote').value = nt; scrollTo(0, y); };
       $$('[data-fx]').forEach(el => el.onchange = () => { const a = fxOf(el.dataset.fx); a.fix[+el.dataset.fi][el.dataset.fs] = el.value; this.empSave(month); });
       $$('[data-fxadd]').forEach(b => b.onclick = () => { fxOf(b.dataset.fxadd).fix.push({ in:'', out:'' }); redraw(); });
+      $$('[data-sugok]').forEach(b => b.onclick = () => { const a = fxOf(b.dataset.sugok); a.fix = a.fix.filter(p => p.in && p.out); a.t = a.t || 'השעות המוצעות נכונות'; this.empSave(month); redraw(); });
       $$('[data-fxdel]').forEach(b => b.onclick = () => { const a = fxOf(b.dataset.fxdel); a.fix.splice(+b.dataset.fi, 1); this.empSave(month); redraw(); });
       $$('[data-afile]').forEach(inp => inp.onchange = async () => {
         const file = inp.files[0]; if (!file) return;
