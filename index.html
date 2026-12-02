@@ -45,7 +45,7 @@
   .redit{margin-top:8px;background:#f6f8fb;border:1px solid #dde3ea;border-radius:10px;padding:10px}.redit label{font-size:13px;margin-bottom:8px}.redit textarea,.redit input:not([type=checkbox]){width:100%}
   .rmgr{margin-top:6px;font-size:13px;background:#fff8e6;border-radius:8px;padding:6px 8px}.redb{padding:0 4px;margin:0}
   .xpp .rt3 td,.xpp .rt3 th{padding:1px 6px;font-size:10px;line-height:1.2}#printArea .xpp .rt3 .small{font-size:9.5px;display:inline;margin-right:4px}.xpp .xbox td,.xpp .xbox th{padding:2px 6px;font-size:10.5px}#printArea .xpp .rstrip{display:inline-block;padding:3px 8px;margin:4px 0 0 4px;font-size:10.5px}.xpp .xboxes{margin-top:4px}
-  .bzi{cursor:pointer}.bzr{border-right:3px solid #dde3ea;padding:6px 10px;margin:6px 0;background:#fafbfc;border-radius:8px}.bzr.bad{border-right-color:var(--bad,#d92d20)}.bzr.ok{border-right-color:#12b76a}.bzt{font-size:14px;margin-top:2px}.bzkv{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin-top:10px}.bzkv span{display:block;font-size:12px;color:#667085;font-weight:600}.bzsent{opacity:.6}
+  .bzi{cursor:pointer}.bzr{border-right:3px solid #dde3ea;padding:6px 10px;margin:6px 0;background:#fafbfc;border-radius:8px}.bzr.bad{border-right-color:var(--bad,#d92d20)}.bzr.ok{border-right-color:#12b76a}.bzt{font-size:14px;margin-top:2px}.bzfull summary{font-size:12px;color:#475467;cursor:pointer;margin-top:2px}.bzkv{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin-top:10px}.bzkv span{display:block;font-size:12px;color:#667085;font-weight:600}.bzsent{opacity:.6}
   .tcard{cursor:pointer}.tcard.tlate{border-right:4px solid var(--bad,#d92d20)}.tdet{margin-top:8px;border-top:1px dashed #dde3ea;padding-top:8px}
   .tk{font-size:14px;margin-bottom:6px}.tk span{display:block;font-size:12px;color:#667085;font-weight:600}.tact{background:#f6f8fb;border-radius:10px;padding:10px;margin-top:8px}
   .tact textarea,.tact select{width:100%}.tlog{margin-top:6px;font-size:12px;color:#667085}.tlog div{padding:2px 0}.tntf .tn{padding:6px 0;border-bottom:1px solid #eef1f5;font-size:14px}
@@ -2839,6 +2839,7 @@ const waUrl = (n, t) => 'https:' + '/' + '/wa.me/' + n + (t != null ? '?text=' +
 const Biz = {
   st: { d:null, f:{ q:'', dom:'', insp:'', stat:'', area:'' }, m:null, mq:'', sent:{}, msg:null },
   badge(s){ return `<span class="badge ${BZC[s] || ''}">${esc(s)}</span>`; },
+  txt(r){ const f = r.full || r.text || '', m = r.sum || r.text || ''; return m && f && m !== f ? `<div class="bzt">${esc(m)}</div><details class="bzfull"><summary>לדיווח המלא</summary><div class="bzt">${esc(f)}</div></details>` : `<div class="bzt">${esc(f || m)}</div>`; },
   line(b, full){
     return `<div class="item bzi" data-bz="${esc(b.name)}"><div class="row between wrap" style="gap:6px"><b>${esc(b.name)}</b><span class="row" style="gap:6px">${b.openN ? `<span class="badge bad">${b.openN} ליקוי</span>` : ''}${b.tasks ? `<span class="badge">📋 ${b.tasks}</span>` : ''}${this.badge(b.status)}</span></div>
       <div class="muted small">${esc(b.addr || '')}${b.area ? ' · ' + esc(b.area) : ''} · ${esc(b.domain)}${full ? ' · 👤 ' + esc(b.insp || '—') : ''} · ${b.last ? 'ביקור אחרון ' + heDate(b.last) : '<b class="bd">אין ביקור רשום</b>'}</div></div>`;
@@ -2846,7 +2847,7 @@ const Biz = {
   rptHtml(L, mgr){
     if (!L.length) return '<p class="empty">עדיין אין דיווחים מיובאים לעסק הזה.</p>';
     return L.map(r => { const k = RPC[r.c] || RPC.info; return `<div class="bzr ${k[2]}"><div class="row between wrap"><span><b>${k[0]} ${k[1]}</b>${r.type && (r.c === 'defect' || r.c === 'fixed') ? ' · ' + esc(r.type) : ''}${r.mgr ? ' <span class="muted small">(מיון ידני)</span>' : ''}</span><span class="muted small">${heDate(r.date)} ${esc(r.from || '')}${r.insp ? ' · ' + esc(r.insp) : ''}</span></div>
-      ${r.text ? `<div class="bzt">${esc(r.text)}</div>` : ''}
+      ${r.text ? this.txt(r) : ''}
       ${mgr ? `<div class="row wrap" style="gap:6px;margin-top:4px"><select class="small" data-rc="${esc(r.id)}">${['good','defect','fixed','info'].map(c => `<option value="${c}" ${r.c === c ? 'selected' : ''}>${RPC[c][1]}</option>`).join('')}</select>${r.c === 'defect' ? `<button class="btn small" data-r2t="${esc(r.id)}">📋 למשימה</button>` : ''}</div>` : ''}</div>`; }).join('');
   },
   cardHtml(c, mgr){
@@ -2863,7 +2864,7 @@ const Biz = {
         <label>הערות פנימיות<textarea id="bzNotes" rows="2">${esc(c.notes || '')}</textarea></label>
         <button class="btn primary" id="bzSave">שמירה</button>
         <p class="hint">המצב הכשרותי מחושב לבד: ליקוי פתוח בדיווח ← "ליקוי פתוח"; משימה דחופה פתוחה ← "ליקוי חמור"; משימה פתוחה ← "במעקב". "מושעה" – רק ידנית.</p></section>` : ''}
-      ${c.open.length ? `<section class="card"><h2>ליקויים פתוחים <span class="count">${c.open.length}</span></h2>${c.open.map(o => `<div class="bzr bad"><div class="muted small">${heDate(o.date)}${o.type ? ' · ' + esc(o.type) : ''}</div><div class="bzt">${esc(o.text)}</div>${mgr ? `<button class="btn small" data-r2t="${esc(o.id)}" style="margin-top:4px">📋 למשימה</button>` : ''}</div>`).join('')}<p class="hint">ליקוי נסגר כשמגיע אחריו דיווח "תוקן" או "ממצא טוב" באותו עסק.</p></section>` : ''}
+      ${c.open.length ? `<section class="card"><h2>ליקויים פתוחים <span class="count">${c.open.length}</span></h2>${c.open.map(o => `<div class="bzr bad"><div class="muted small">${heDate(o.date)}${o.type ? ' · ' + esc(o.type) : ''}</div>${this.txt(o)}${mgr ? `<button class="btn small" data-r2t="${esc(o.id)}" style="margin-top:4px">📋 למשימה</button>` : ''}</div>`).join('')}<p class="hint">ליקוי נסגר כשמגיע אחריו דיווח "תוקן" או "ממצא טוב" באותו עסק.</p></section>` : ''}
       ${T.length ? `<section class="card"><h2>משימות בעסק</h2>${T.map(t => `<div class="item">${Tsk.sumLine(t, (this.st.d || this.st.m || {}).today || isoDate(new Date()), mgr)}</div>`).join('')}</section>` : ''}
       <section class="card"><h2>דיווחי ביקורת</h2>${this.rptHtml(c.reports, mgr)}</section>`;
   },
@@ -2885,7 +2886,7 @@ const Biz = {
         <div class="row wrap" style="gap:8px;margin-top:10px"><button class="btn primary" id="bzMsg">📲 הודעה לבעלי העסקים</button>
         <label class="btn" style="cursor:pointer">📥 ייבוא מאגר עסקים (אקסל)<input type="file" id="bzImp" hidden accept=".xlsx"></label></div><div id="bzImpR"></div>
         <p class="hint">דיווחי הביקורת (עם הטקסט) נקלטים מהקובץ של שירת הים – בכפתור "ייבוא קבצים" שבמסך השיקוף.</p></section>
-      ${d.suggest.length ? `<section class="card"><h2>ליקויים בלי משימה – הצעות <span class="count">${d.suggest.length}</span></h2><p class="hint" style="margin-top:-6px">רק אתה מחליט אם לפתוח משימה.</p>${d.suggest.map((s, i) => `<div class="bzr bad"><div class="row between wrap"><b>${esc(s.biz)}</b><span class="muted small">${heDate(s.open.date)} · ${esc(s.insp)}</span></div><div class="bzt">${esc(s.open.text)}</div><button class="btn small" data-sg="${i}" style="margin-top:4px">📋 למשימה</button></div>`).join('')}</section>` : ''}
+      ${d.suggest.length ? `<section class="card"><h2>ליקויים בלי משימה – הצעות <span class="count">${d.suggest.length}</span></h2><p class="hint" style="margin-top:-6px">רק אתה מחליט אם לפתוח משימה.</p>${d.suggest.map((s, i) => `<div class="bzr bad"><div class="row between wrap"><b>${esc(s.biz)}</b><span class="muted small">${heDate(s.open.date)} · ${esc(s.insp)}</span></div>${this.txt(s.open)}<button class="btn small" data-sg="${i}" style="margin-top:4px">📋 למשימה</button></div>`).join('')}</section>` : ''}
       <section class="card"><div class="row wrap" style="gap:8px"><input id="bzQ" placeholder="🔍 חיפוש עסק, כתובת, בעלים או משגיח" value="${esc(F.q)}" style="flex:1;min-width:200px">
         <select id="bzD"><option value="">כל התחומים</option>${d.domains.map(x => `<option ${F.dom === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
         <select id="bzI"><option value="">כל המפקחים</option>${insp.map(x => `<option ${F.insp === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
@@ -2973,7 +2974,7 @@ const Biz = {
       <section class="card"><div class="stats"><div class="stat"><b>${s.biz}</b><span>עסקים</span></div><div class="stat ${s.open ? 'bad' : ''}"><b>${s.open}</b><span>עם ליקוי פתוח</span></div><div class="stat ${s.late ? 'bad' : ''}"><b>${s.tasks}</b><span>משימות פתוחות</span></div><div class="stat ${s.notVis30 ? 'pending' : ''}"><b>${s.notVis30}</b><span>לא בוקרו 30 יום</span></div></div></section>
       <section class="card bzweek"><h2>📅 השבוע שלי <span class="muted small">${heDate(w.start)}–${heDate(w.end)}</span></h2>
         <div class="muted">בוקרו השבוע <b>${w.visited}</b> עסקים · ${w.good.length} ממצאים טובים · ${w.defects.length} ליקויים · ${w.fixed.length} תוקנו</div>
-        ${li('⚠️ ליקויים שמצאת השבוע', w.defects, x => `<div class="bzr bad"><b>${esc(x.biz)}</b> <span class="muted small">${heDate(x.date)}${x.type ? ' · ' + esc(x.type) : ''}</span><div class="bzt">${esc(x.text)}</div></div>`)}
+        ${li('⚠️ ליקויים שמצאת השבוע', w.defects, x => `<div class="bzr bad"><b>${esc(x.biz)}</b> <span class="muted small">${heDate(x.date)}${x.type ? ' · ' + esc(x.type) : ''}</span>${this.txt(x)}</div>`)}
         ${li('✅ תוקנו', w.fixed, x => `<div class="bzr ok"><b>${esc(x.biz)}</b> <span class="muted small">${heDate(x.date)}</span></div>`)}
         ${li('📋 משימות לשבוע הקרוב', w.nextTasks, x => `<div class="bzr ${x.late ? 'bad' : ''}"><b>${esc(x.title)}</b> <span class="muted small">${x.biz ? esc(x.biz) + ' · ' : ''}${x.due ? 'עד ' + heDate(x.due) : 'ללא מועד'}${x.late ? ' · באיחור' : ''}</span></div>`)}
         ${li('🕓 לא בוקרו 30 יום ומעלה', w.notVisited, x => `<span class="chip">${esc(x.biz)}${x.last ? ' · ' + heDate(x.last) : ''}</span>`)}
