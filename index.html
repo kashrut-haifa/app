@@ -1698,6 +1698,8 @@ const Rep = {
     app.innerHTML = `
       <div class="noprint row gap toolbar"><button class="btn" id="back">חזרה ללוח הבקרה</button><button class="btn" id="print">הדפסה / שמירה כ-PDF</button></div>
       ${signBox}
+      ${c && !r.signed ? `<div class="signbox noprint"><label class="btn" style="cursor:pointer">📥 קליטת שעות מקובץ אקסל של ${esc(r.name)}<input type="file" id="consX" hidden accept=".xlsx"></label>
+        <p class="hint" style="margin:6px 0 0">קובץ עם העמודות תאריך · שעת כניסה · שעת יציאה · פעולה. שורה בלי תאריך עם מספר שעות (למשל עבודה מרחוק) נקלטת כסיכום חודשי. העלאה חוזרת מחליפה את מה שנקלט קודם מאקסל.</p></div>` : ''}
       <article class="report">
         <div class="rhead"><div class="row">${logoImg('rlogo')}<div><div class="org">${esc(r.dept)}</div><h1>${esc(r.title)}</h1></div></div>
           <div class="meta">חודש: <b>${monthName(r.month)}</b><br>הופק: ${esc(r.generated)}</div></div>
@@ -1719,6 +1721,13 @@ const Rep = {
         <p class="foot">${T ? 'חשבוניות המקור מצורפות. ' : c ? 'הדוח מהווה אישור ביצוע שירותים לצורך תשלום לפי ההסכם, כנגד חשבונית כדין. ' : ''}כל דיווח לווה בהצהרה על נכונותו ואושר פרטנית על ידי מנהל המחלקה.</p>
       </article>`;
     $('#back').onclick = () => Mgr.start();
+    const cx = $('#consX');
+    if (cx) cx.onchange = async ev => { const f = ev.target.files[0]; if (!f) return;
+      if (!/\.xlsx$/i.test(f.name)) return toast('נא לבחור קובץ אקסל (xlsx). קובץ xls ישן – לפתוח באקסל ולשמור בשם כ-xlsx.', 'bad', 7000);
+      toast('קולט את הקובץ…');
+      try { const x = await api('consImport', S.key, r.name, r.month, { name:f.name, b64:(await readDataUrl(f)).split(',')[1] }); this.render(x.report);
+        toast(`נקלטו ${x.added} שורות · ${fmtH(x.hours)} שעות${x.skipped.length ? ' · דולגו ' + x.skipped.length + ' שכבר דווחו באפליקציה' : ''}`, 'ok', 8000); }
+      catch(err){ toast(errMsg(err), 'bad', 8000); } };
     $('#print').onclick = () => { if (DEMO) return toast('בהדגמה אין הדפסה. במערכת עצמה הכפתור פותח הדפסה / שמירה כ-PDF.'); window.print(); };
     const sg = $('#sign');
     if (sg) sg.onclick = async () => {
