@@ -44,6 +44,8 @@
   html,body{overflow-x:hidden;max-width:100%}
   .redit{margin-top:8px;background:#f6f8fb;border:1px solid #dde3ea;border-radius:10px;padding:10px}.redit label{font-size:13px;margin-bottom:8px}.redit textarea,.redit input:not([type=checkbox]){width:100%}
   .rmgr{margin-top:6px;font-size:13px;background:#fff8e6;border-radius:8px;padding:6px 8px}.redb{padding:0 4px;margin:0}
+  .xpp .rt3 td,.xpp .rt3 th{padding:1px 6px;font-size:10px;line-height:1.2}#printArea .xpp .rt3 .small{font-size:9.5px;display:inline;margin-right:4px}.xpp .xbox td,.xpp .xbox th{padding:2px 6px;font-size:10.5px}#printArea .xpp .rstrip{display:inline-block;padding:3px 8px;margin:4px 0 0 4px;font-size:10.5px}.xpp .xboxes{margin-top:4px}
+  .bzi{cursor:pointer}.bzr{border-right:3px solid #dde3ea;padding:6px 10px;margin:6px 0;background:#fafbfc;border-radius:8px}.bzr.bad{border-right-color:var(--bad,#d92d20)}.bzr.ok{border-right-color:#12b76a}.bzt{font-size:14px;margin-top:2px}.bzkv{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin-top:10px}.bzkv span{display:block;font-size:12px;color:#667085;font-weight:600}.bzsent{opacity:.6}
   .tcard{cursor:pointer}.tcard.tlate{border-right:4px solid var(--bad,#d92d20)}.tdet{margin-top:8px;border-top:1px dashed #dde3ea;padding-top:8px}
   .tk{font-size:14px;margin-bottom:6px}.tk span{display:block;font-size:12px;color:#667085;font-weight:600}.tact{background:#f6f8fb;border-radius:10px;padding:10px;margin-top:8px}
   .tact textarea,.tact select{width:100%}.tlog{margin-top:6px;font-size:12px;color:#667085}.tlog div{padding:2px 0}.tntf .tn{padding:6px 0;border-bottom:1px solid #eef1f5;font-size:14px}
@@ -650,7 +652,7 @@ else {
   if (typeof google === 'undefined' || !google.script) DEMO = true;
 }
 
-const API_READ = /^(getBranding|whoInfo|whoByToken|getMyMonth|getReportById|getReturnedByToken|getDashboard|getMonthlyReport|getMonthlySummary|getLeaveDocs|mgrExtLinks|refBoard|refGet|refMine|refEmpGet|refChairBoard|refChairGet|hrBoard|hrDocs|payBoard|payDocs|admStaff|admMsg|admSettings|admQuota|admBiz|admLog|tskBoard|tskMine|apiVer)$/;
+const API_READ = /^(getBranding|whoInfo|whoByToken|getMyMonth|getReportById|getReturnedByToken|getDashboard|getMonthlyReport|getMonthlySummary|getLeaveDocs|mgrExtLinks|refBoard|refGet|refMine|refEmpGet|refChairBoard|refChairGet|hrBoard|hrDocs|payBoard|payDocs|admStaff|admMsg|admSettings|admQuota|admBiz|admLog|tskBoard|tskMine|bizBoard|bizCardMgr|myCluster|myBizCard|bizMsgList|apiVer)$/;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function ghCall(fn, args){
   const tries = API_READ.test(fn) ? 3 : 1;
@@ -1013,9 +1015,11 @@ const Emp = {
       ${Fun.html(d)}
       <div id="refSlot"></div>
       ${Tsk.slot(d)}
+      ${Biz.slot(d)}
       ${d.kinds.length > 1 ? `<div class="tabs">${d.kinds.map(x => `<button data-k="${x}" class="${x === kind ? 'on' : ''}">${kindLabel(x, d.type)}</button>`).join('')}</div>` : ''}`;
     const bindTop = () => {
       if ($('#tMine')) $('#tMine').onclick = () => Tsk.mine();
+      if ($('#myCl')) $('#myCl').onclick = () => Biz.mine();
       $('#logout').onclick = () => { store.del('ot_me'); S.me = null; Cache.clear(); Live.fn = null; this.login(); };
       Fun.bind(d);
       $$('[data-k]').forEach(b => b.onclick = () => { S.kind = b.dataset.k; S.editing = null; this.render(); });
@@ -1498,6 +1502,7 @@ const Mgr = {
         <div class="mtools"><button class="btn primary" id="sumBtn">📊 הדוח החודשי המרוכז – ${monthName(d.month)}</button>
         <button class="btn" id="refBtn">🪞 שיקוף אישי חודשי</button>
         <button class="btn" id="tskBtn">📋 משימות${d.tasks && d.tasks.open ? ` (${d.tasks.open})` : ''}</button>
+        <button class="btn" id="bizBtn">🏪 עסקים ואשכולות</button>
         <button class="btn" id="xLinks">🔗 קישורים למש״א ולשכר</button>
         <button class="btn" id="admBtn">⚙️ ניהול: צוות, משגיחים והגדרות</button></div>
         <div class="stats">${stat('מכסת שעות כוללת', t.quota)}${stat('שעות שדווחו', t.reported)}${stat('שעות ממתינות', t.pending, 'pending')}${stat('שעות שאושרו', t.approved, 'ok')}</div>
@@ -1531,6 +1536,7 @@ const Mgr = {
     $('#sumBtn').onclick = () => Sum.show(d.month);
     $('#refBtn').onclick = () => Ref.board();
     $('#tskBtn').onclick = () => Tsk.board();
+    $('#bizBtn').onclick = () => Biz.board();
     $('#xLinks').onclick = () => Ext.links();
     $('#admBtn').onclick = () => Adm.start();
     $$('[data-go]').forEach(b => b.onclick = () => {
@@ -2319,6 +2325,9 @@ const Ref = {
         <div class="tot"><span>סה״כ משוער</span><b>${fmtILS(P.total)}${P.complete ? '' : ' <span class="muted small">(חלקי)</span>'}</b></div></div>
         <p class="hint">הערכה בלבד. הסכום הקובע – לפי התלוש של מדור השכר.</p></section>`;
     }
+    if (r.reports) h += `<section class="card"><h2>דיווחי הביקורת בעסקים</h2><div class="stats"><div class="stat"><b>${r.reports.total}</b><span>דיווחים</span></div><div class="stat ok"><b>${r.reports.good}</b><span>ממצאים טובים</span></div><div class="stat ${r.reports.defect ? 'bad' : ''}"><b>${r.reports.defect}</b><span>ליקויים</span></div><div class="stat ok"><b>${r.reports.fixed}</b><span>תוקנו</span></div></div>
+      ${r.reports.empty ? `<p class="hint">${r.reports.empty} דיווחים בלי טקסט – כדאי לכתוב בכל ביקור מה נמצא.</p>` : ''}
+      ${r.reports.defects.length ? `<details><summary>הליקויים שדווחו (${r.reports.defects.length})</summary>${r.reports.defects.map(x => `<div class="bzr bad"><b>${esc(x.biz)}</b> <span class="muted small">${heDate(x.date)}${x.type ? ' · ' + esc(x.type) : ''}</span><div class="bzt">${esc(x.text)}</div></div>`).join('')}</details>` : ''}</section>`;
     h += `<section class="card"><h2>נקודות לשימור ולשיפור</h2><div class="rgrid2">
         <div class="rkeep"><div class="lbl2">💚 לשימור</div>${(r.keep || []).length ? r.keep.map(x => `<div class="rli2">✓ ${esc(x)}</div>`).join('') : '<p class="muted small">—</p>'}</div>
         <div class="rimp"><div class="lbl2">🎯 לשיפור</div>${(r.improve || []).length ? r.improve.map(x => `<div class="rli2">• ${esc(x)}</div>`).join('') : '<p class="muted small">אין – כל הכבוד!</p>'}</div></div>
@@ -2487,6 +2496,7 @@ const Ref = {
       <div class="two" style="margin-top:4mm">
         <div class="box sm"><b>כוננות, רכב ונסיעות:</b> כוננות <b>${r.standby || 0} ש׳</b> · אחזקת רכב <b>${esc(r.car || 'אין')}</b> · נסיעות <b>${fmtILS(r.travel.amount || 0)}</b></div>
         <div class="box sm"><b>חופשה ומחלה:</b> ${abs || 'אין היעדרויות'}${V.balance != null ? ` · יתרת חופשה <b>${fmtH(V.balance)}</b>` : ''}${V.toUse != null ? ` · לניצול עד 31.12 <b>${fmtH(V.toUse)}</b>` : ''}</div></div>
+      ${r.reports ? `<div class="box sm" style="margin-top:3mm"><b>דיווחי ביקורת בעסקים:</b> ${r.reports.total} דיווחים · ${r.reports.good} ממצאים טובים · ${r.reports.defect} ליקויים · ${r.reports.fixed} תוקנו${r.reports.empty ? ` · ${r.reports.empty} ללא טקסט` : ''}</div>` : ''}
       <h2>נקודות לשימור ולשיפור</h2>
       <div class="two"><div class="box sm"><b>💚 לשימור</b><br>${(r.keep || []).map(esc).join('<br>') || '—'}</div><div class="box sm"><b>🎯 לשיפור</b><br>${(r.improve || []).map(esc).join('<br>') || 'אין – כל הכבוד!'}</div></div>
       ${(f.summary || {}).mgrNote ? `<div class="box sm" style="margin-top:3mm"><b>הערת מנהל המחלקה:</b> ${esc(f.summary.mgrNote)}</div>` : ''}
@@ -2814,6 +2824,167 @@ const Adm = {
 };
 
 const TSS = { NEW:'טרם החל טיפול', WORK:'בטיפול', EXT:'ממתין לגורם חיצוני', WAIT:'ממתין לאישור מנהל', DONE:'הושלם' };
+const BZC = { 'תקין':'ok', 'במעקב':'pending', 'ליקוי פתוח':'pending', 'ליקוי חמור':'bad', 'מושעה':'bad' };
+const RPC = { good:['💚','ממצא טוב','ok'], defect:['⚠️','ליקוי','bad'], fixed:['✅','תוקן','ok'], info:['📝','דיווח',''], empty:['·','ללא טקסט',''] };
+const waUrl = (n, t) => 'https:' + '/' + '/wa.me/' + n + (t != null ? '?text=' + encodeURIComponent(t) : '');
+const Biz = {
+  st: { d:null, f:{ q:'', dom:'', insp:'', stat:'', area:'' }, m:null, mq:'', sent:{}, msg:null },
+  badge(s){ return `<span class="badge ${BZC[s] || ''}">${esc(s)}</span>`; },
+  line(b, full){
+    return `<div class="item bzi" data-bz="${esc(b.name)}"><div class="row between wrap" style="gap:6px"><b>${esc(b.name)}</b><span class="row" style="gap:6px">${b.openN ? `<span class="badge bad">${b.openN} ליקוי</span>` : ''}${b.tasks ? `<span class="badge">📋 ${b.tasks}</span>` : ''}${this.badge(b.status)}</span></div>
+      <div class="muted small">${esc(b.addr || '')}${b.area ? ' · ' + esc(b.area) : ''} · ${esc(b.domain)}${full ? ' · 👤 ' + esc(b.insp || '—') : ''} · ${b.last ? 'ביקור אחרון ' + heDate(b.last) : '<b class="bd">אין ביקור רשום</b>'}</div></div>`;
+  },
+  rptHtml(L, mgr){
+    if (!L.length) return '<p class="empty">עדיין אין דיווחים מיובאים לעסק הזה.</p>';
+    return L.map(r => { const k = RPC[r.c] || RPC.info; return `<div class="bzr ${k[2]}"><div class="row between wrap"><span><b>${k[0]} ${k[1]}</b>${r.type && (r.c === 'defect' || r.c === 'fixed') ? ' · ' + esc(r.type) : ''}${r.mgr ? ' <span class="muted small">(מיון ידני)</span>' : ''}</span><span class="muted small">${heDate(r.date)} ${esc(r.from || '')}${r.insp ? ' · ' + esc(r.insp) : ''}</span></div>
+      ${r.text ? `<div class="bzt">${esc(r.text)}</div>` : ''}
+      ${mgr ? `<div class="row wrap" style="gap:6px;margin-top:4px"><select class="small" data-rc="${esc(r.id)}">${['good','defect','fixed','info'].map(c => `<option value="${c}" ${r.c === c ? 'selected' : ''}>${RPC[c][1]}</option>`).join('')}</select>${r.c === 'defect' ? `<button class="btn small" data-r2t="${esc(r.id)}">📋 למשימה</button>` : ''}</div>` : ''}</div>`; }).join('');
+  },
+  cardHtml(c, mgr){
+    const T = (c.taskList || []);
+    return `<section class="card"><div class="row between wrap"><h2 style="margin:0">${esc(c.name)}</h2>${this.badge(c.status)}</div>
+      <div class="bzkv"><div><span>כתובת</span>${esc(c.addr || '—')}${c.area ? ' · ' + esc(c.area) : ''}</div><div><span>תחום</span>${esc(c.domain)}</div><div><span>סוג כשרות</span>${esc(c.ktype || '—')}</div>
+        <div><span>ימי פעילות</span>${esc(c.days || '—')}</div><div><span>מפקח</span>${esc(c.insp || '—')}</div><div><span>ביקור אחרון</span>${c.last ? heDate(c.last) : '—'}</div>
+        <div><span>משגיח</span>${esc(c.mash || '—')}${c.mashPhone ? ` · <a href="tel:${esc(c.mashPhone)}">${esc(c.mashPhone)}</a>` : ''}${c.mashWa ? ` · <a href="${waUrl(c.mashWa)}" target="_blank">📲 וואטסאפ</a>` : ''}</div>
+        ${mgr ? `<div><span>בעל העסק</span>${esc(c.owner || '—')}${c.phone ? ` · <a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>` : ''}${c.wa ? ` · <a href="${waUrl(c.wa)}" target="_blank">📲 וואטסאפ</a>` : ''}${c.email ? ` · ${esc(c.email)}` : ''}</div>` : ''}</div></section>
+      ${mgr ? `<section class="card"><h2>עריכה</h2><div class="agrid">
+        <label>שם לפנייה בהודעות<input id="bzCall" value="${esc(c.call || '')}" placeholder="למשל: יוסי"></label>
+        <label>תחום<select id="bzDom">${c.domains.map(x => `<option ${x === c.domain ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label></div>
+        <label class="check"><input type="checkbox" id="bzSus" ${c.manual === 'מושעה' ? 'checked' : ''}> העסק מושעה (קובע ידנית את המצב הכשרותי)</label>
+        <label>הערות פנימיות<textarea id="bzNotes" rows="2">${esc(c.notes || '')}</textarea></label>
+        <button class="btn primary" id="bzSave">שמירה</button>
+        <p class="hint">המצב הכשרותי מחושב לבד: ליקוי פתוח בדיווח ← "ליקוי פתוח"; משימה דחופה פתוחה ← "ליקוי חמור"; משימה פתוחה ← "במעקב". "מושעה" – רק ידנית.</p></section>` : ''}
+      ${c.open.length ? `<section class="card"><h2>ליקויים פתוחים <span class="count">${c.open.length}</span></h2>${c.open.map(o => `<div class="bzr bad"><div class="muted small">${heDate(o.date)}${o.type ? ' · ' + esc(o.type) : ''}</div><div class="bzt">${esc(o.text)}</div>${mgr ? `<button class="btn small" data-r2t="${esc(o.id)}" style="margin-top:4px">📋 למשימה</button>` : ''}</div>`).join('')}<p class="hint">ליקוי נסגר כשמגיע אחריו דיווח "תוקן" או "ממצא טוב" באותו עסק.</p></section>` : ''}
+      ${T.length ? `<section class="card"><h2>משימות בעסק</h2>${T.map(t => `<div class="item">${Tsk.sumLine(t, (this.st.d || this.st.m || {}).today || isoDate(new Date()), mgr)}</div>`).join('')}</section>` : ''}
+      <section class="card"><h2>דיווחי ביקורת</h2>${this.rptHtml(c.reports, mgr)}</section>`;
+  },
+
+  async board(){
+    app.innerHTML = loading();
+    try { this.st.d = await api('bizBoard', S.key); } catch(e){ app.innerHTML = `<section class="card"><div class="alert bad">${esc(errMsg(e))}</div></section>`; return; }
+    this.renderBoard();
+  },
+  renderBoard(){
+    const d = this.st.d, F = this.st.f, q = F.q.trim();
+    const areas = d.list.map(b => b.area).filter((x, i, A) => x && A.indexOf(x) === i).sort();
+    const insp = d.list.map(b => b.insp).filter((x, i, A) => x && A.indexOf(x) === i).sort();
+    const L = d.list.filter(b => (!q || (b.name + ' ' + b.addr + ' ' + b.owner + ' ' + b.mash).indexOf(q) >= 0) && (!F.dom || b.domain === F.dom) && (!F.insp || b.insp === F.insp) && (!F.stat || b.status === F.stat) && (!F.area || b.area === F.area));
+    const cnt = s => d.list.filter(b => b.status === s).length;
+    const st = (n, l, c, f) => `<button class="stat ${c || ''}" data-bs="${esc(f)}" style="cursor:pointer;border:0"><b>${n}</b><span>${l}</span></button>`;
+    app.innerHTML = Tsk.head('🏪 עסקים ואשכולות', 'מאגר העסקים, דיווחי הביקורת והודעות לבעלי העסקים', 'bzBack') + `
+      <section class="card"><div class="stats">${st(d.list.length, 'עסקים', '', '')}${st(cnt('ליקוי פתוח') + cnt('ליקוי חמור'), 'עם ליקוי', 'bad', 'ליקוי פתוח')}${st(cnt('במעקב'), 'במעקב', 'pending', 'במעקב')}${st(cnt('מושעה'), 'מושעים', '', 'מושעה')}</div>
+        <div class="row wrap" style="gap:8px;margin-top:10px"><button class="btn primary" id="bzMsg">📲 הודעה לבעלי העסקים</button>
+        <label class="btn" style="cursor:pointer">📥 ייבוא מאגר עסקים (אקסל)<input type="file" id="bzImp" hidden accept=".xlsx"></label></div><div id="bzImpR"></div>
+        <p class="hint">דיווחי הביקורת (עם הטקסט) נקלטים מהקובץ של שירת הים – בכפתור "ייבוא קבצים" שבמסך השיקוף.</p></section>
+      ${d.suggest.length ? `<section class="card"><h2>ליקויים בלי משימה – הצעות <span class="count">${d.suggest.length}</span></h2><p class="hint" style="margin-top:-6px">רק אתה מחליט אם לפתוח משימה.</p>${d.suggest.map((s, i) => `<div class="bzr bad"><div class="row between wrap"><b>${esc(s.biz)}</b><span class="muted small">${heDate(s.open.date)} · ${esc(s.insp)}</span></div><div class="bzt">${esc(s.open.text)}</div><button class="btn small" data-sg="${i}" style="margin-top:4px">📋 למשימה</button></div>`).join('')}</section>` : ''}
+      <section class="card"><div class="row wrap" style="gap:8px"><input id="bzQ" placeholder="🔍 חיפוש עסק, כתובת, בעלים או משגיח" value="${esc(F.q)}" style="flex:1;min-width:200px">
+        <select id="bzD"><option value="">כל התחומים</option>${d.domains.map(x => `<option ${F.dom === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
+        <select id="bzI"><option value="">כל המפקחים</option>${insp.map(x => `<option ${F.insp === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
+        <select id="bzA"><option value="">כל האזורים</option>${areas.map(x => `<option ${F.area === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
+        <select id="bzS"><option value="">כל המצבים</option>${d.kstat.map(x => `<option ${F.stat === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div>
+        <div class="muted small" style="margin:8px 0">${L.length} עסקים</div><div id="bzL">${L.slice(0, 200).map(b => this.line(b, true)).join('') || '<p class="empty">לא נמצאו עסקים.</p>'}</div>${L.length > 200 ? '<p class="hint">מוצגים 200 הראשונים – אפשר לצמצם בחיפוש.</p>' : ''}</section>`;
+    $('#bzBack').onclick = () => Mgr.start();
+    $('#bzMsg').onclick = () => this.msg();
+    $('#bzImp').onchange = async e => { const f = e.target.files[0]; if (!f) return; $('#bzImpR').innerHTML = '<div class="alert warn">קולט…</div>';
+      try { const r = await api('bizImport', S.key, { name:f.name, b64:(await readDataUrl(f)).split(',')[1] }); toast(`נקלטו ${r.count} עסקים ✓`, 'ok'); if (r.unknownInsp.length) toast('מפקחים שלא זוהו: ' + r.unknownInsp.join(', '), 'bad', 8000); this.board(); }
+      catch(err){ $('#bzImpR').innerHTML = `<div class="alert bad">${esc(errMsg(err))}</div>`; } };
+    let tm;
+    $('#bzQ').oninput = e => { F.q = e.target.value; clearTimeout(tm); tm = setTimeout(() => { const y = scrollY; this.renderBoard(); const el = $('#bzQ'); el.focus(); el.setSelectionRange(F.q.length, F.q.length); scrollTo(0, y); }, 250); };
+    [['#bzD','dom'],['#bzI','insp'],['#bzA','area'],['#bzS','stat']].forEach(p => $(p[0]).onchange = e => { F[p[1]] = e.target.value; this.renderBoard(); });
+    $$('[data-bs]').forEach(b => b.onclick = () => { F.stat = b.dataset.bs; this.renderBoard(); });
+    $$('[data-bz]').forEach(x => x.onclick = () => this.card(x.dataset.bz));
+    $$('[data-sg]').forEach(b => b.onclick = () => { const s = d.suggest[+b.dataset.sg]; this.toTask(s.biz, s.insp, s.open, () => this.board()); });
+  },
+  toTask(biz, insp, o, back){
+    Tsk.form({ who: insp ? [insp] : [], biz, title: (o.type && o.type !== 'אחר' ? o.type + ' – ' : 'ליקוי – ') + biz, finding: o.text, found: o.date, src: 'דיווח ביקורת' }, { back });
+  },
+  async card(name){
+    app.innerHTML = loading();
+    let c; try { c = await api('bizCardMgr', S.key, name); } catch(e){ toast(errMsg(e), 'bad', 6000); return this.board(); }
+    app.innerHTML = Tsk.head('🏪 כרטיס עסק', esc(c.name), 'bcBack') + this.cardHtml(c, true);
+    $('#bcBack').onclick = () => this.st.d ? this.renderBoard() : this.board();
+    $('#bzSave').onclick = async e => { busy(e.target, true); try { await api('bizSave', S.key, c.name, { call:$('#bzCall').value, domain:$('#bzDom').value, manual:$('#bzSus').checked ? 'מושעה' : '', notes:$('#bzNotes').value }); toast('נשמר ✓', 'ok'); this.st.d = null; this.card(name); } catch(err){ toast(errMsg(err), 'bad', 6000); busy(e.target, false); } };
+    $$('[data-rc]').forEach(s => s.onchange = async () => { try { await api('rptSetClass', S.key, s.dataset.rc, s.value); toast('המיון עודכן ✓', 'ok'); this.st.d = null; this.card(name); } catch(err){ toast(errMsg(err), 'bad', 6000); } });
+    $$('[data-r2t]').forEach(b => b.onclick = () => { const id = b.dataset.r2t, o = c.open.find(x => x.id === id) || c.reports.find(x => x.id === id); this.toTask(c.name, c.insp, o, () => this.card(name)); });
+  },
+
+  async msg(){
+    const d = this.st.d;
+    const M = this.st.msg = this.st.msg || { doms:[], insp:'', area:'', text:'לכבוד {שם}, בעל העסק {עסק} ברחוב {כתובת},\nשלום רב,\n\n\nבברכה,\nמחלקת הכשרות – המועצה הדתית חיפה', list:null };
+    const insp = d.list.map(b => b.insp).filter((x, i, A) => x && A.indexOf(x) === i).sort();
+    const areas = d.list.map(b => b.area).filter((x, i, A) => x && A.indexOf(x) === i).sort();
+    app.innerHTML = Tsk.head('📲 הודעה לבעלי העסקים', 'הודעה אישית לכל בעל עסק – נשלחת מהוואטסאפ שלך', 'bmBack') + `
+      <section class="card"><div class="lbl2">למי? (בלי סימון – לכל העסקים)</div>
+        <div class="tpick">${d.domains.map(x => `<label class="check"><input type="checkbox" data-md="${esc(x)}" ${M.doms.indexOf(x) >= 0 ? 'checked' : ''}> ${esc(x)} <span class="muted small">(${d.list.filter(b => b.domain === x).length})</span></label>`).join('')}</div>
+        <div class="row wrap" style="gap:8px"><select id="bmI"><option value="">כל המפקחים</option>${insp.map(x => `<option ${M.insp === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
+        <select id="bmA"><option value="">כל האזורים</option>${areas.map(x => `<option ${M.area === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div>
+        <label style="margin-top:10px">נוסח ההודעה<textarea id="bmT" rows="7">${esc(M.text)}</textarea></label>
+        <p class="hint">{שם} – השם הפרטי של בעל העסק · {עסק} – שם העסק · {כתובת} – הכתובת. לבעל עסק בלי שם לפנייה – "לכבוד בעל העסק". את השם אפשר לתקן בכרטיס העסק.</p>
+        <button class="btn primary wide" id="bmGo">הכנת רשימת השליחה</button></section><div id="bmL"></div>`;
+    $('#bmBack').onclick = () => this.renderBoard();
+    const read = () => { M.doms = $$('[data-md]').filter(x => x.checked).map(x => x.dataset.md); M.insp = $('#bmI').value; M.area = $('#bmA').value; M.text = $('#bmT').value; };
+    $('#bmGo').onclick = async e => { read(); busy(e.target, true); try { M.list = await api('bizMsgList', S.key, { domains:M.doms, insp:M.insp, area:M.area }); this.st.sent = {}; this.msgList(); } catch(err){ toast(errMsg(err), 'bad', 6000); } busy(e.target, false); };
+    if (M.list) this.msgList();
+  },
+  fill(t, r){
+    let s = t, a = String(r.addr || '').trim();
+    if (!r.call) s = s.replace(/לכבוד\s*\{שם\}\s*,?\s*בעל העסק/g, 'לכבוד בעל העסק').replace(/\{שם\}/g, 'בעל העסק');
+    if (!a) s = s.replace(/\s*ברחוב\s*\{כתובת\}/g, '').replace(/\s*ב\{כתובת\}/g, '');
+    else if (/^(רח|שד|דרך|כיכר|ככר|מתחם|קניון|נמל|מרכז)/.test(a)) s = s.replace(/ברחוב\s*\{כתובת\}/g, 'ב' + a);
+    return s.replace(/\{שם\}/g, r.call || '').replace(/\{עסק\}/g, r.name).replace(/\{כתובת\}/g, a);
+  },
+  msgList(){
+    const M = this.st.msg, L = M.list, ok = L.filter(r => r.wa), sent = this.st.sent;
+    const n = ok.filter(r => sent[r.name]).length;
+    $('#bmL').innerHTML = `<section class="card"><div class="row between wrap"><h2 style="margin:0">רשימת השליחה</h2><span class="muted">${n} מתוך ${ok.length} נשלחו${L.length > ok.length ? ` · ${L.length - ok.length} בלי מספר וואטסאפ` : ''}</span></div>
+      <p class="hint">לוחצים "שליחה" – נפתח וואטסאפ עם ההודעה האישית מוכנה, לוחצים שם "שליחה" וחוזרים לכאן לבא בתור.</p>
+      ${ok.length ? `<button class="btn primary wide" id="bmNext" style="margin-bottom:8px">📲 שליחה לבא בתור${n < ok.length ? ` (${n + 1}/${ok.length})` : ''}</button>` : ''}
+      ${L.map((r, i) => `<div class="item ${sent[r.name] ? 'bzsent' : ''}"><div class="row between wrap" style="gap:6px"><b>${esc(r.name)}</b>${r.wa ? `<button class="btn small ${sent[r.name] ? '' : 'primary'}" data-ms="${i}">${sent[r.name] ? '✓ נשלח · שוב' : '📲 שליחה'}</button>` : '<span class="badge">אין מספר</span>'}</div>
+        <div class="muted small">${esc(r.owner || '')}${r.call ? ' · לפנייה: ' + esc(r.call) : ' · <b class="bd">אין שם לפנייה</b>'} · ${esc(r.domain)}</div>
+        ${i < 3 ? `<div class="bzt" style="white-space:pre-wrap;margin-top:4px">${esc(this.fill(M.text, r))}</div>` : ''}</div>`).join('')}</section>`;
+    const send = r => { window.open(waUrl(r.wa, this.fill(M.text, r)), '_blank'); sent[r.name] = 1; this.msgList(); };
+    $$('[data-ms]').forEach(b => b.onclick = () => send(L[+b.dataset.ms]));
+    if ($('#bmNext')) $('#bmNext').onclick = () => { const r = ok.find(x => !sent[x.name]); if (r) send(r); else toast('נשלח לכולם ✓', 'ok'); };
+  },
+
+  slot(d){
+    if (!d.cluster) return '';
+    return `<section class="card"><div class="row between wrap"><div><h2 style="margin:0">🏪 האשכול שלי</h2><div class="muted small">${d.cluster} עסקים · שיקוף שבועי · דיווחים וליקויים</div></div><button class="btn small primary" id="myCl">לכניסה ←</button></div></section>`;
+  },
+  async mine(){
+    app.innerHTML = loading();
+    try { this.st.m = await api('myCluster', S.me.name, S.me.code); } catch(e){ toast(errMsg(e), 'bad', 6000); return Emp.render(); }
+    this.renderMine();
+  },
+  renderMine(){
+    const m = this.st.m, s = m.stats, w = m.week, q = this.st.mq.trim();
+    const L = m.list.filter(b => !q || (b.name + ' ' + b.addr + ' ' + b.mash).indexOf(q) >= 0).sort((a, b) => (b.openN - a.openN) || String(a.last || '').localeCompare(String(b.last || '')));
+    const li = (t, arr, f) => arr.length ? `<div class="lbl2" style="margin-top:10px">${t} (${arr.length})</div>${arr.map(f).join('')}` : '';
+    app.innerHTML = Tsk.head('🏪 האשכול שלי', esc(m.name), 'mcBack') + `
+      <section class="card"><div class="stats"><div class="stat"><b>${s.biz}</b><span>עסקים</span></div><div class="stat ${s.open ? 'bad' : ''}"><b>${s.open}</b><span>עם ליקוי פתוח</span></div><div class="stat ${s.late ? 'bad' : ''}"><b>${s.tasks}</b><span>משימות פתוחות</span></div><div class="stat ${s.notVis30 ? 'pending' : ''}"><b>${s.notVis30}</b><span>לא בוקרו 30 יום</span></div></div></section>
+      <section class="card bzweek"><h2>📅 השבוע שלי <span class="muted small">${heDate(w.start)}–${heDate(w.end)}</span></h2>
+        <div class="muted">בוקרו השבוע <b>${w.visited}</b> עסקים · ${w.good.length} ממצאים טובים · ${w.defects.length} ליקויים · ${w.fixed.length} תוקנו</div>
+        ${li('⚠️ ליקויים שמצאת השבוע', w.defects, x => `<div class="bzr bad"><b>${esc(x.biz)}</b> <span class="muted small">${heDate(x.date)}${x.type ? ' · ' + esc(x.type) : ''}</span><div class="bzt">${esc(x.text)}</div></div>`)}
+        ${li('✅ תוקנו', w.fixed, x => `<div class="bzr ok"><b>${esc(x.biz)}</b> <span class="muted small">${heDate(x.date)}</span></div>`)}
+        ${li('📋 משימות לשבוע הקרוב', w.nextTasks, x => `<div class="bzr ${x.late ? 'bad' : ''}"><b>${esc(x.title)}</b> <span class="muted small">${x.biz ? esc(x.biz) + ' · ' : ''}${x.due ? 'עד ' + heDate(x.due) : 'ללא מועד'}${x.late ? ' · באיחור' : ''}</span></div>`)}
+        ${li('🕓 לא בוקרו 30 יום ומעלה', w.notVisited, x => `<span class="chip">${esc(x.biz)}${x.last ? ' · ' + heDate(x.last) : ''}</span>`)}
+        ${w.good.length ? `<details style="margin-top:10px"><summary>💚 ממצאים טובים השבוע (${w.good.length})</summary>${w.good.map(x => `<div class="bzr ok"><b>${esc(x.biz)}</b> <span class="muted small">${heDate(x.date)}</span><div class="bzt">${esc(x.text)}</div></div>`).join('')}</details>` : ''}
+        <p class="hint">השיקוף מתעדכן לבד מדיווחי שירת הים. לצפייה בלבד.</p></section>
+      <section class="card"><h2>העסקים שלי</h2><input id="mcQ" placeholder="🔍 חיפוש עסק" value="${esc(this.st.mq)}">
+        <div style="margin-top:8px">${L.map(b => this.line(b, false)).join('') || '<p class="empty">לא נמצאו עסקים.</p>'}</div></section>`;
+    $('#mcBack').onclick = () => Emp.render();
+    let tm;
+    $('#mcQ').oninput = e => { this.st.mq = e.target.value; clearTimeout(tm); tm = setTimeout(() => { this.renderMine(); const el = $('#mcQ'); el.focus(); el.setSelectionRange(this.st.mq.length, this.st.mq.length); }, 250); };
+    $$('[data-bz]').forEach(x => x.onclick = () => this.myCard(x.dataset.bz));
+  },
+  async myCard(name){
+    app.innerHTML = loading();
+    let c; try { c = await api('myBizCard', S.me.name, S.me.code, name); } catch(e){ toast(errMsg(e), 'bad', 6000); return this.renderMine(); }
+    app.innerHTML = Tsk.head('🏪 כרטיס עסק', esc(c.name), 'mbBack') + this.cardHtml(c, false);
+    $('#mbBack').onclick = () => this.renderMine();
+  }
+};
+
 const Tsk = {
   st: { d:null, m:null, f:{ who:'', status:'open', urg:'' }, open:{}, form:null },
   uCls: u => u === 'דחופה' ? 'bad' : u === 'גבוהה' ? 'pending' : '',
@@ -3344,6 +3515,7 @@ const Mock = (() => {
     mgrAnnDel(k, id){ FM.anns = FM.anns.filter(x => x.id !== id); return funBoard(); },
     getBranding: () => ({ dept:'מחלקת הכשרות – המועצה הדתית חיפה', logo:'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http:' + '/' + '/www.w3.org/2000/svg" viewBox="0 0 120 60"><rect width="120" height="60" rx="8" fill="#fff"/><circle cx="30" cy="30" r="20" fill="none" stroke="#1f3a5f" stroke-width="3"/><text x="30" y="36" font-size="16" text-anchor="middle" fill="#1f3a5f" font-family="Arial" font-weight="700">לוגו</text><text x="82" y="27" font-size="11" text-anchor="middle" fill="#1f3a5f" font-family="Arial">מקום</text><text x="82" y="42" font-size="11" text-anchor="middle" fill="#1f3a5f" font-family="Arial">ללוגו</text></svg>') }),
     getMyMonth: (n, c, m) => { const e = auth(n, c), o = my(e, m || curMonth());
+      if (e.name === 'משה אברהם') o.cluster = 3;
       const anns = FM.anns.map(a => ({ id:a.id, at:a.at, title:a.title, body:a.body, urgent:a.urgent, read:!!a.readBy[e.name] }));
       o.fun = { first:e.name.split(' ')[0], myBday:e.name === 'רחל לוי', staffBdays:e.name === 'רחל לוי' ? [] : [{ name:'רחל לוי', phone:'972500000003' }], staffTxt:FM.staffTxt, annTxt:FM.annTxt,
         bdays:FM.msg.filter(x => x.insp === e.name || e.clock), bdayTxt:FM.bdayTxt, anns, unread:anns.filter(a => !a.read).length,
@@ -3683,6 +3855,23 @@ Object.assign(Mock, (() => {
     tskDecide: (k, id, how) => { const t = L.find(x => x.id === id); if (how === 'delete') L.splice(L.indexOf(t), 1); else t.status = how === 'close' ? TSS.DONE : TSS.WORK; return board(); },
     ntfMgrRead: () => ({ ok:true }), ntfRead: () => ({ ok:true }),
     tskMine: () => ({ list: [], ntf: [], today: T(), statuses: Object.values(TSS).slice(0, 4) })
+  };
+})());
+
+Object.assign(Mock, (() => {
+  const T = () => isoDate(new Date());
+  const B = [['פיצה הנביאים','הנביאים 12, חיפה','הדר','פיצריות','משה אברהם','יוסי','0501234567'],['אולמי הכרמל','שד׳ מוריה 40, חיפה','כרמל','אולמות ואירועים','משה אברהם','',''],['מאפיית השלום','הרצל 5, חיפה','הדר','מאפיות וקונדיטוריות','משה אברהם','דוד','0527654321']];
+  const R = { 'פיצה הנביאים':[{ id:'r1', date:T(), from:'10:00', insp:'משה אברהם', text:'חסה לא מפוקחת במקרר – הוצאתי והנחיתי את המשגיח', c:'defect', type:'ירקות עלים וחרקים' }], 'מאפיית השלום':[{ id:'r2', date:T(), from:'09:00', insp:'משה אברהם', text:'הכל תקין, יש בידול', c:'good', type:'' }] };
+  const one = (b, full) => { const o = (R[b[0]] || []).filter(r => r.c === 'defect'); const x = { name:b[0], addr:b[1], area:b[2], domain:b[3], insp:b[4], status:o.length ? 'ליקוי פתוח' : 'תקין', last:(R[b[0]] || []).length ? T() : '', openN:o.length, tasks:0, mash:'משגיח לדוגמה', mashPhone:'0500000000', mashWa:'972500000000', ktype:'חלבי', days:'א-ה' }; if (full) Object.assign(x, { owner:b[5] ? b[5] + ' כהן' : 'חברה בע״מ', call:b[5], phone:b[6], wa:b[6] ? '972' + b[6].slice(1) : '', email:'', manual:'', notes:'' }); return x; };
+  const card = (n, full) => { const b = B.find(x => x[0] === n); return Object.assign(one(b, full), { open:(R[n] || []).filter(r => r.c === 'defect'), reports:R[n] || [], taskList:[], domains:DOMS, defectTypes:[] }); };
+  const DOMS = ['אולמות ואירועים','מלונות','מסעדות ומזון מהיר','בתי קפה','פיצריות','מאפיות וקונדיטוריות','אחר'];
+  return {
+    bizBoard: () => ({ list:B.map(b => one(b, true)), domains:DOMS, kstat:['תקין','במעקב','ליקוי פתוח','ליקוי חמור','מושעה'], staff:[], suggest:[{ biz:'פיצה הנביאים', insp:'משה אברהם', open:R['פיצה הנביאים'][0] }] }),
+    bizCardMgr: (k, n) => card(n, true), myBizCard: (n, c, b) => card(b, false),
+    bizSave: (k, n, d) => { const b = B.find(x => x[0] === n); if (d.call != null) b[5] = d.call; if (d.domain) b[3] = d.domain; return card(n, true); },
+    rptSetClass: () => ({ ok:true }), bizImport: () => ({ count:B.length, unknownInsp:[] }),
+    bizMsgList: (k, f) => B.filter(b => !(f.domains || []).length || f.domains.indexOf(b[3]) >= 0).map(b => ({ name:b[0], call:b[5], owner:b[5], addr:b[1], wa:b[6] ? '972' + b[6].slice(1) : '', domain:b[3] })),
+    myCluster: () => ({ name:'משה אברהם', today:T(), list:B.map(b => one(b, false)), stats:{ biz:3, open:1, tasks:0, late:0, notVis30:1 }, week:{ start:T(), end:T(), visited:2, good:[{ biz:'מאפיית השלום', date:T(), text:'הכל תקין, יש בידול' }], defects:[{ biz:'פיצה הנביאים', date:T(), text:'חסה לא מפוקחת במקרר', type:'ירקות עלים וחרקים' }], fixed:[], openBiz:[], nextTasks:[], notVisited:[{ biz:'אולמי הכרמל', last:'' }] } })
   };
 })());
 
