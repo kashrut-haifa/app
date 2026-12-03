@@ -1978,6 +1978,7 @@ const stPill = st => `<span class="rpill ${({ [RST.SENT]:'ok', [RST.BACK]:'bad',
 const nf = n => (n == null || n === '') ? '—' : fmtH(n);
 const hmS = m => pad(Math.floor(m / 60)) + ':' + pad(m % 60);
 const dowS = s => ({ 'ראשון':'א׳', 'שני':'ב׳', 'שלישי':'ג׳', 'רביעי':'ד׳', 'חמישי':'ה׳', 'שישי':'ו׳', 'שבת':'ש׳' })[s] || s;
+const cut = (t, n) => { t = String(t || ''); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
 const dmy = iso => iso ? iso.slice(8,10) + '/' + iso.slice(5,7) : '';
 
 function sigPad(host){
@@ -2592,7 +2593,7 @@ const Ref = {
       <div class="two" style="margin-top:4mm">
         <div class="box sm"><b>כוננות, רכב ונסיעות:</b> כוננות <b>${r.standby || 0} ש׳</b> · אחזקת רכב <b>${esc(r.car || 'אין')}</b> · נסיעות <b>${fmtILS(r.travel.amount || 0)}</b></div>
         <div class="box sm"><b>חופשה ומחלה:</b> ${abs || 'אין היעדרויות'}${V.balance != null ? ` · יתרת חופשה <b>${fmtH(V.balance)}</b>` : ''}${V.toUse != null ? ` · לניצול עד 31.12 <b>${fmtH(V.toUse)}</b>` : ''}</div></div>
-      ${r.reports && r.reports.fc ? `<div class="box sm" style="margin-top:3mm"><b>דיווחי ביקורת בעסקים:</b> ${r.reports.total} דיווחים · ממצאים: ${r.reports.fc.good} חיוביים · ${r.reports.fc.defect} ליקויים · ${r.reports.fc.req} דרישות להשלמה · ${r.reports.fc.fixed} תוקנו${r.reports.fc.unclear ? ` · ${r.reports.fc.unclear} לבירור` : ''}${r.reports.fc.tech ? ` · ${r.reports.fc.tech} תקלות בשירת הים` : ''}${(r.reports.open || []).length ? '<br>' + r.reports.open.slice(0, 8).map(x => `${esc(x.biz)} (${dmy(x.date)}): ${esc(x.t ? x.t + ' – ' : '')}${esc(x.d)}${x.a ? ' ← ' + esc(x.a) : ''}`).join(' · ') : ''}</div>` : r.reports ? `<div class="box sm" style="margin-top:3mm"><b>דיווחי ביקורת בעסקים:</b> ${r.reports.total} דיווחים · ${r.reports.good} ממצאים טובים · ${r.reports.defect} ליקויים · ${r.reports.fixed} תוקנו${r.reports.empty ? ` · ${r.reports.empty} ללא טקסט` : ''}</div>` : ''}
+      ${r.reports && r.reports.fc ? `<div class="box sm" style="margin-top:3mm"><b>דיווחי ביקורת בעסקים:</b> ${r.reports.total} דיווחים · ממצאים: ${r.reports.fc.good} חיוביים · ${r.reports.fc.defect} ליקויים · ${r.reports.fc.req} דרישות להשלמה · ${r.reports.fc.fixed} תוקנו${r.reports.fc.unclear ? ` · ${r.reports.fc.unclear} לבירור` : ''}${r.reports.fc.tech ? ` · ${r.reports.fc.tech} תקלות בשירת הים` : ''}${(r.reports.open || []).length ? '<br><b>מה מצריך טיפול:</b> ' + r.reports.open.slice(0, 4).map(x => `${esc(cut(x.biz, 22))} (${dmy(x.date)}): ${esc(x.t || cut(x.d, 50))}${x.a ? ' ← ' + esc(cut(x.a, 45)) : ''}`).join(' · ') + (r.reports.open.length > 4 ? ` · ועוד ${r.reports.open.length - 4} – בכרטיסי העסקים` : '') : ''}</div>` : r.reports ? `<div class="box sm" style="margin-top:3mm"><b>דיווחי ביקורת בעסקים:</b> ${r.reports.total} דיווחים · ${r.reports.good} ממצאים טובים · ${r.reports.defect} ליקויים · ${r.reports.fixed} תוקנו${r.reports.empty ? ` · ${r.reports.empty} ללא טקסט` : ''}</div>` : ''}
       <h2>נקודות לשימור ולשיפור</h2>
       <div class="two"><div class="box sm"><b>💚 לשימור</b><br>${(r.keep || []).map(esc).join('<br>') || '—'}</div><div class="box sm"><b>🎯 לשיפור</b><br>${(r.improve || []).map(esc).join('<br>') || 'אין – כל הכבוד!'}</div></div>
       ${(f.summary || {}).mgrNote ? `<div class="box sm" style="margin-top:3mm"><b>הערת מנהל המחלקה:</b> ${esc(f.summary.mgrNote)}</div>` : ''}
