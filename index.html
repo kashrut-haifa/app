@@ -50,6 +50,7 @@
   .fnd .fi{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;padding:4px 8px;border-radius:8px;background:#f7f8fa;font-size:13.5px}
   .fnd .fi.ok{background:#eefaf3}.fnd .fi.bad{background:#fef3f2}.fnd .fi.pe{background:#fff7e6}
   .fnd .fk{font-weight:700;white-space:nowrap}.fa{color:#8a4b00;font-weight:600}.fnd select{margin-inline-start:auto}
+  .chsig{display:flex;justify-content:space-between;margin-top:22px}.chsig div{min-width:45%;border-top:1px solid #344054;padding-top:4px;text-align:center;font-size:12px;color:#344054}
   .bzi{cursor:pointer}.bzr{border-right:3px solid #dde3ea;padding:6px 10px;margin:6px 0;background:#fafbfc;border-radius:8px}.bzr.bad{border-right-color:var(--bad,#d92d20)}.bzr.ok{border-right-color:#12b76a}.bzt{font-size:14px;margin-top:2px}.bzfull summary{font-size:12px;color:#475467;cursor:pointer;margin-top:2px}.bzkv{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin-top:10px}.bzkv span{display:block;font-size:12px;color:#667085;font-weight:600}.bzsent{opacity:.6}
   .tcard{cursor:pointer}.tcard.tlate{border-right:4px solid var(--bad,#d92d20)}.tdet{margin-top:8px;border-top:1px dashed #dde3ea;padding-top:8px}
   .tk{font-size:14px;margin-bottom:6px}.tk span{display:block;font-size:12px;color:#667085;font-weight:600}.tact{background:#f6f8fb;border-radius:10px;padding:10px;margin-top:8px}
@@ -659,7 +660,7 @@ else {
   if (typeof google === 'undefined' || !google.script) DEMO = true;
 }
 
-const API_READ = /^(getBranding|whoInfo|whoByToken|getMyMonth|getReportById|getReturnedByToken|getDashboard|getMonthlyReport|getMonthlySummary|getLeaveDocs|mgrExtLinks|refBoard|refGet|refMine|refEmpGet|refChairBoard|refChairGet|hrBoard|hrDocs|payBoard|payDocs|admStaff|admMsg|admSettings|admQuota|admBiz|admLog|tskBoard|tskMine|bizBoard|bizCardMgr|myCluster|myBizCard|bizMsgList|consState|consMine|absBoard|aiState|apiVer)$/;
+const API_READ = /^(getBranding|whoInfo|whoByToken|getMyMonth|getReportById|getReturnedByToken|getDashboard|getMonthlyReport|getMonthlySummary|getLeaveDocs|mgrExtLinks|refBoard|refGet|refMine|refEmpGet|refChairBoard|refChairGet|hrBoard|hrDocs|payBoard|payDocs|admStaff|admMsg|admSettings|admQuota|admBiz|admLog|tskBoard|tskMine|bizBoard|bizCardMgr|myCluster|myBizCard|bizMsgList|consState|consMine|absBoard|aiState|refPayPreview|apiVer)$/;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function ghCall(fn, args){
   const tries = API_READ.test(fn) ? 3 : 1;
@@ -1961,8 +1962,8 @@ const Sum = {
 
 
 
-const RST = { DRAFT:'טיוטה', EMP:'ממתין לחתימת העובד', MGR:'ממתין לחתימת המנהל', CHAIR:'ממתין לאישור היו"ר', BACK:'הוחזר ע"י היו"ר', SENT:'הושלם' };
-const RSTEPS = [['הדוח הופק', RST.DRAFT], ['נשלח לעובד', RST.DRAFT], ['העובד השלים וחתם', RST.EMP], ['חתימת המנהל', RST.MGR], ['הושלם', RST.SENT]];
+const RST = { DRAFT:'טיוטה', EMP:'ממתין לחתימת העובד', MGR:'ממתין לחתימת המנהל', CHAIR:'ממתין לאישור היו"ר', BACK:'הוחזר ע"י היו"ר', SENT:'הושלם', READY:'נחתם – ממתין לשליחה לשכר' };
+const RSTEPS = [['הדוח הופק', RST.DRAFT], ['נשלח לעובד', RST.DRAFT], ['העובד השלים וחתם', RST.EMP], ['חתימת המנהל', RST.MGR], ['נשלח לשכר', RST.READY], ['הושלם', RST.SENT]];
 const ABS_T = ['חופשה', 'מחלה', 'היעדרות', 'עבדתי – שכחתי להחתים', 'אחר'];
 const DOWF = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
 function dayFull(iso){
@@ -2129,6 +2130,7 @@ const Ref = {
           <button class="btn small ${p.status === RST.MGR ? 'primary' : ''}" data-ro="${i}">${p.status === RST.DRAFT || p.status === RST.BACK ? 'תצוגה מקדימה' : p.status === RST.MGR ? 'לחתימתך' : 'צפייה'}</button>
           <button class="btn small" data-rp="${i}">🖨 הדפסה</button></div></div>`).join('');
     const canPub = d.people.filter(p => (p.status === RST.DRAFT || p.status === RST.BACK) && p.att).length;
+    const readyN = d.people.filter(p => p.status === RST.READY || p.status === RST.CHAIR).length;
     app.innerHTML = `
       <header class="top"><div class="hrow"><div><h1>שיקוף אישי חודשי</h1><p>${esc(S.dept || 'מחלקת הכשרות')}</p></div>${logoImg('logo')}</div>
         <button class="link light" id="rBack">→ חזרה ללוח הבקרה</button></header>
@@ -2139,10 +2141,12 @@ const Ref = {
         <div id="rImp"></div>
         ${!d.payComplete ? '<p class="hint">חסרים בלשונית "הגדרות" נתוני השכר (אחזקת רכב, כוננות) – הדוחות יוצגו בלי הערכת שכר עד שיעודכנו.</p>' : ''}
       </section>
+      ${readyN ? `<section class="card"><div class="alert ok" style="margin:0">✓ ${readyN} דוחות נחתמו וממתינים לשליחה לשכר. <button class="btn primary small" id="rPay" style="margin-inline-start:8px">📤 תצוגה מקדימה ושליחה לשכר</button></div></section>` : ''}
       <section class="card"><div class="row between wrap"><h2>אנשי הצוות</h2>${canPub ? `<button class="btn primary" id="rPubAll">📤 שליחה לכל מי שמוכן (${canPub})</button>` : ''}</div>
         <p class="hint" style="margin-top:6px">שיקוף אישי: העובד מקבל את השיקוף לאפליקציה, משלים הסבר היכן שנדרש וחותם. אחרי זה הוא חוזר אליך לחתימה.</p>${rows}</section>
 `;
     $('#rBack').onclick = () => Mgr.start();
+    const RP = $('#rPay'); if (RP) RP.onclick = () => PayRel.show(st.month);
     $$('[data-mn]').forEach(b => b.onclick = () => this.board(shiftMonth(st.month, +b.dataset.mn)));
     $$('[data-ro]').forEach(b => b.onclick = () => this.open(d.people[+b.dataset.ro].name));
     $$('[data-rpub]').forEach(b => b.onclick = async () => {
@@ -2223,7 +2227,7 @@ const Ref = {
   },
 
   steps(status){
-    const idx = { [RST.DRAFT]:1, [RST.BACK]:1, [RST.EMP]:2, [RST.MGR]:3, [RST.CHAIR]:5, [RST.SENT]:5 }[status] || 1;
+    const idx = { [RST.DRAFT]:1, [RST.BACK]:1, [RST.EMP]:2, [RST.MGR]:3, [RST.READY]:4, [RST.CHAIR]:4, [RST.SENT]:6 }[status] || 1;
     return `<div class="rsteps">${RSTEPS.map((s, i) => `<span class="${i < idx ? 'dn' : i === idx ? 'on' : ''}">${i < idx ? '✓ ' : ''}${s[0]}</span>`).join('')}</div>`;
   },
 
@@ -2239,6 +2243,7 @@ const Ref = {
       [RST.EMP]: `<span class="muted">נשלח לעובד – ממתין להסבר ולחתימה שלו באפליקציה.</span><button class="btn" id="mUnlock">החזרה לטיוטה</button>`,
       [RST.MGR]: `<button class="btn" id="mUnlock">החזרה לטיוטה</button><button class="btn ok" id="mSign">חתימת מנהל המחלקה</button>`,
       [RST.CHAIR]: `<span class="muted">נחתם.</span>`,
+      [RST.READY]: `<span class="muted">✓ נחתם. עוד לא נשלח לשכר.</span><button class="btn" id="mUnsign">ביטול חתימה</button><button class="btn primary" id="mPayPrev">📤 תצוגה מקדימה ושליחה לשכר</button>`,
       [RST.SENT]: `<span class="muted">✓ הושלם ב-${esc(f.sentAt)} · העובד קיבל עותק.</span>`
     };
     actions[RST.BACK] = actions[RST.DRAFT];
@@ -2280,7 +2285,11 @@ const Ref = {
     const U = $('#mUnlock');
     if (U) U.onclick = async () => { if (!confirm('להחזיר לטיוטה? חתימת העובד (אם יש) תימחק, ויהיה צורך לחתום מחדש.')) return; try { st.f = await api('refUnlock', S.key, st.name, st.month); this.renderMeet(); } catch(e){ toast(errMsg(e), 'bad'); } };
     const G = $('#mSign');
-    if (G) G.onclick = async () => { busy(G, true); try { st.f = await api('refMgrSign', S.key, st.name, st.month); toast('נחתם. השיקוף הושלם, והעובד קיבל עותק במייל.', 'ok', 6000); this.renderMeet(); } catch(e){ toast(errMsg(e), 'bad', 6000); busy(G, false); } };
+    if (G) G.onclick = async () => { busy(G, true); try { st.f = await api('refMgrSign', S.key, st.name, st.month); toast('נחתם ✓ – עוד לא נשלח לשכר. השליחה – אחרי תצוגה מקדימה.', 'ok', 6000); this.renderMeet(); } catch(e){ toast(errMsg(e), 'bad', 6000); busy(G, false); } };
+    const US = $('#mUnsign');
+    if (US) US.onclick = async () => { if (!confirm('לבטל את חתימתך? הדוח יחזור ל"ממתין לחתימת המנהל".')) return; try { st.f = await api('refMgrUnsign', S.key, st.name, st.month); this.renderMeet(); } catch(e){ toast(errMsg(e), 'bad'); } };
+    const PP = $('#mPayPrev');
+    if (PP) PP.onclick = () => PayRel.show(st.month);
   },
 
   bindEdits(){
@@ -2959,12 +2968,16 @@ const Biz = {
     const b = $('#aiNow');
     if (b) b.onclick = async () => {
       b.disabled = true;
-      for (let k = 0; k < 30; k++){
-        b.textContent = 'מנתח…';
+      let n = 0;
+      b.textContent = 'מנתח…';
+      for (let k = 0; k < 200; k++){
         let r; try { r = await api('aiRunNow', S.key); } catch(e){ toast(errMsg(e), 'bad', 6000); break; }
-        if (r.busy){ await sleep(4000); continue; }
-        if (!r.done || !r.left || !$('#aiNow')) break;
-        b.textContent = `מנתח… נשארו ${r.left}`;
+        if (!$('#aiNow')) break;
+        if (r.busy){ b.textContent = 'הניתוח כבר רץ ברקע… ממתין'; await sleep(5000); continue; }
+        if (r.err && !r.done){ toast('הניתוח נעצר: ' + r.err, 'bad', 8000); break; }
+        n += r.done || 0;
+        b.textContent = `מנתח… נותחו עכשיו ${n} · נשארו ${r.left}`;
+        if (!r.left) break;
       }
       this.st.d = null; this.aiBox();
     };
@@ -3197,6 +3210,40 @@ const PerfView = {
     $('#pfBack').onclick = () => Mgr.start();
     $('#pfClr').onclick = () => { try { localStorage.removeItem('perf'); } catch(e){} this.show(); };
     $('#pfCopy').onclick = () => { const t = rows.map(r => [this.NAMES[r.fn] || r.fn, r.n, sec(r.med), sec(r.p90), r.srv ? sec(r.srv) : '-', r.kb + 'KB', r.err].join(' | ')).join('\n'); try { navigator.clipboard.writeText(t); toast('הועתק ✓', 'ok'); } catch(e){ toast('לא הצלחתי להעתיק', 'bad'); } };
+  }
+};
+
+const PayRel = {
+  st: { d:null, sel:{} },
+  async show(month){
+    app.innerHTML = loading();
+    let d; try { d = await api('refPayPreview', S.key, month); } catch(e){ app.innerHTML = `<section class="card"><div class="alert bad">${esc(errMsg(e))}</div></section>`; return; }
+    this.st.d = d; this.st.sel = {}; d.ready.forEach(p => { this.st.sel[p.name] = true; });
+    this.render();
+  },
+  render(){
+    const d = this.st.d, sel = this.st.sel, n = d.ready.filter(p => sel[p.name]).length;
+    const card = (p, i, sent) => `<details class="item" ${sent ? '' : 'open'}><summary class="row between wrap"><span>${sent ? '' : `<input type="checkbox" data-ps="${i}" ${sel[p.name] ? 'checked' : ''} onclick="event.stopPropagation()"> `}<b>${esc(p.name)}</b> · ${esc(p.title)}</span>
+        <span class="row wrap" style="gap:10px"><span>רגילות <b>${fmtH(p.total.regular)}</b></span><span>125% <b>${fmtH(p.total.ot125)}</b></span><span>150% <b>${fmtH(p.total.ot150)}</b></span>${sent ? `<span class="rpill ok">נשלח ${esc(String(p.sentAt || '').slice(0, 10))}${p.frozen ? ' · 🔒' : ''}</span>` : ''}</span></summary>
+        ${Ext.payTable(p)}<div class="row wrap" style="gap:8px;margin-top:8px"><button class="btn small" data-pp="${sent ? 's' : 'r'}${i}">🖨 הדפסה / PDF</button></div></details>`;
+    app.innerHTML = Tsk.head('📤 שליחה לשכר – ' + d.monthHe, 'תצוגה מקדימה של בדיוק מה שיגיע למדור השכר', 'prBack') + `
+      <section class="card"><h2>ממתינים לשליחה ${d.ready.length ? `<span class="count">${d.ready.length}</span>` : ''}</h2>
+        ${d.ready.length ? `<p class="hint" style="margin-top:-4px">זה המסמך שיגיע למדור השכר. אחרי השליחה הנתונים <b>ננעלים בארכיון</b> ולא משתנים, גם אם יתעדכן משהו בגיליון.${d.ext ? ' העותק יישלח גם במייל למדור השכר.' : ' מדור השכר יראה אותו בדף שלו (בלי מייל).'} העובד יקבל עותק.</p>
+          ${d.ready.map((p, i) => card(p, i, false)).join('')}
+          <div class="row wrap" style="gap:8px;margin-top:10px"><button class="btn primary" id="prSend" ${n ? '' : 'disabled'}>📤 שליחה לשכר (${n})</button></div>`
+        : '<p class="empty">אין דוחות שנחתמו וממתינים לשליחה.</p>'}
+        ${d.waiting.length ? `<p class="hint">עוד לא מוכנים: ${d.waiting.map(w => `${esc(w.name)} (${esc(w.status)})`).join(' · ')}</p>` : ''}</section>
+      ${d.sent.length ? `<section class="card"><h2>נשלחו – ארכיון ${'<span class="count">' + d.sent.length + '</span>'}</h2>${d.sent.map((p, i) => card(p, i, true)).join('')}</section>` : ''}`;
+    $('#prBack').onclick = () => Ref.board(d.month);
+    $$('[data-ps]').forEach(c => c.onchange = () => { sel[d.ready[+c.dataset.ps].name] = c.checked; this.render(); });
+    $$('[data-pp]').forEach(b => b.onclick = () => { const k = b.dataset.pp; const p = (k[0] === 's' ? d.sent : d.ready)[+k.slice(1)]; Ext.st.d = Ext.st.d || { dept: d.dept }; Ext.payPrint([p]); });
+    const SB = $('#prSend');
+    if (SB) SB.onclick = async () => {
+      if (!SB.dataset.arm){ SB.dataset.arm = 1; SB.textContent = `לחיצה נוספת – שליחה לשכר ונעילה (${n})`; return; }
+      busy(SB, true);
+      try { const r = await api('refRelease', S.key, d.month, d.ready.filter(p => sel[p.name]).map(p => p.name)); toast(`נשלחו לשכר ${r.sent.length} דוחות ✓`, 'ok', 6000); this.show(d.month); }
+      catch(e){ toast(errMsg(e), 'bad', 7000); busy(SB, false); delete SB.dataset.arm; }
+    };
   }
 };
 
@@ -3503,7 +3550,8 @@ const Ext = {
       ${O ? `<div class="rstrip"><b>שעות נוספות:</b> בוצעו ${fmtH(O.done)} · מכסה ${fmtH(O.quota)} · ${O.over > 0 ? (O.mgrOk ? `${fmtH(O.over)} מעבר למכסה – <b>באישור מנהל המחלקה</b>` : `<b class="bd">${fmtH(O.over)} מעבר למכסה – לא אושרו</b>`) : 'בתוך המכסה ✓'}</div>` : ''}
       <div class="rstrip"><b>כוננות:</b> ${fmtH(p.standby)} ש׳ · <b>אחזקת רכב:</b> ${esc(p.car || 'אין')} · <b>נסיעות:</b> ${fmtILS(p.travel)}</div>
       ${p.files.length ? `<div class="rstrip"><b>אישורים רפואיים:</b> ${p.files.map(f => `<a href="${esc(f.url)}" target="_blank">📎 ${esc(f.name)}</a>`).join(' · ')}</div>` : ''}
-      <div class="muted small" style="margin-top:6px">נחתם ע״י העובד: ${esc(p.empAt || '')} · נחתם ע״י ${esc(p.mgrName)}: ${esc(p.mgrAt || '')}</div>`;
+      <div class="muted small" style="margin-top:6px">נחתם ע״י העובד: ${esc(p.empAt || '')} · נחתם ע״י ${esc(p.mgrName)}: ${esc(p.mgrAt || '')}</div>
+      <div class="chsig"><span></span><div>${esc(p.chairName || 'יו״ר המועצה הדתית')} – חתימה ותאריך</div></div>`;
   },
   payBox(m){
     const f = n => n == null || n === '' ? '—' : fmtH(n);
