@@ -697,6 +697,16 @@ function api(fn, ...args){
   return new Promise((res, rej) => google.script.run.withSuccessHandler(res).withFailureHandler(rej)[fn](...args));
 }
 
+const vacLine = (v, extra) => {
+  if (!v) return '';
+  const p = [];
+  if (v.balance != null) p.push(`יתרת חופשה כעת: <b>${fmtH(v.balance)}</b>`);
+  if (v.futureApproved) p.push(`אושרו קדימה: ${fmtH(v.futureApproved)}`);
+  if (extra != null && v.available != null) p.push(`אחרי הבקשה: <b>${fmtH(Math.round((v.available - extra) * 100) / 100)}</b>`);
+  if (v.usedYear != null) p.push(`נוצלו השנה: ${fmtH(v.usedYear)}`); else p.push(`אושרו השנה: ${fmtH(v.approvedYear || 0)}`);
+  if (v.toUse) p.push(`<span style="color:var(--pe)">חייב לנצל עד 31.12: ${fmtH(v.toUse)}</span>`);
+  return p.join(' · ') + ' ימים';
+};
 const hashS = t => { let h = 2166136261; for (const ch of String(t)) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
 const Cache = {
   get(k){ try { const v = localStorage.getItem('c_' + k); return v ? JSON.parse(v) : null; } catch(e){ return null; } },
@@ -1300,10 +1310,11 @@ const Emp = {
     return `${q.cv && q.cv.length ? this.cvHtml(q.cv) : ''}
       <section class="card"><h2>ימי חופשה ומחלה</h2>
         <div class="stats">
-          ${v.balance != null ? stat('יתרת חופשה (שכר)', v.balance) : ''}${stat('חופשה – אושרו השנה', v.approvedYear, 'ok')}${stat('חופשה – ממתינים', v.pendingDays, 'pending')}
+          ${v.balance != null ? stat('יתרת חופשה כעת', v.balance) : ''}${v.futureApproved ? stat('אושרו קדימה', v.futureApproved, 'ok') : ''}${v.available != null && v.futureApproved ? stat('נשאר לניצול', v.available) : ''}
+          ${v.usedYear != null ? stat('נוצלו השנה', v.usedYear) : stat('חופשה – אושרו השנה', v.approvedYear, 'ok')}${v.toUse ? stat('חובה לנצל עד 31.12', v.toUse, 'pending') : ''}${v.pendingDays ? stat('חופשה – ממתינים', v.pendingDays, 'pending') : ''}
           ${v.sickBalance != null ? stat('יתרת מחלה (שכר)', v.sickBalance) : ''}${stat('ימי מחלה השנה', v.sickYear || 0)}
         </div>
-        ${v.balance != null || v.sickBalance != null ? '<p class="hint">היתרות הרשמיות מתעדכנות ממדור השכר ואינן כוללות בקשות שאושרו לאחר העדכון.</p>' : ''}
+        ${v.balance != null ? `<p class="hint">זכאות: ${fmtH(v.annual)} ימים בשנה (${fmtH(v.monthly)} בכל חודש) · חובת ניצול: ${fmtH(v.mustUse)} ימים בשנה · מעבר לשנה הבאה: עד ${fmtH(v.carry)} · תקרת צבירה: ${fmtH(v.cap)}.<br>היתרה מחושבת מהיתרה של מדור השכר ל-${heDate(v.asOf)}, בתוספת הצבירה החודשית ובניכוי החופשות שאושרו.</p>` : ''}
       </section>
       <section class="card">
         <div class="tabs" style="margin-bottom:12px">${tabs.map(t => `<button data-rq="${t[0]}" class="${sub === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>
@@ -1638,7 +1649,7 @@ const Mgr = {
   requestItem(r){
     if (isLeave(r.rtype)) return this.leaveItem(r);
     const V = r.rtype === 'vacation';
-    const ctx = V ? (r.vac ? `${r.vac.balance != null ? `יתרה לפי השכר: ${fmtH(r.vac.balance)} · ` : ''}אושרו השנה: ${fmtH(r.vac.approvedYear)} ימים` : '')
+    const ctx = V ? vacLine(r.vac, r.days)
       : (r.ctx ? `מכסה קבועה: ${fmtH(r.ctx.base)} ש״נ${r.ctx.extra ? ` · תוספות שאושרו: ${fmtH(r.ctx.extra)} ש״נ` : ''} · ${r.ctx.clock
           ? (r.done != null ? `ביצע עד כה לפי דיווחו (שעון נוכחות): <b>${fmtH(r.done)}</b> ש״נ` : 'בקשה לחודש הבא') : `דווח עד כה במערכת: ${fmtH(r.ctx.reported)} ש״נ`}` : '');
     return `<div class="pitem ${S.focus === r.id ? 'focus' : ''}" id="p-${esc(r.id)}">
@@ -1676,7 +1687,7 @@ const Mgr = {
   leaveItem(r){
     const d = S.dash, v = r.vac || {};
     const ctx = r.rtype === 'vacation'
-      ? `${v.balance != null ? `יתרת חופשה לפי השכר: ${fmtH(v.balance)} · ` : ''}אושרו השנה: ${fmtH(v.approvedYear || 0)} ימים`
+      ? vacLine(v, r.days)
       : `${v.sickBalance != null ? `יתרת מחלה לפי השכר: ${fmtH(v.sickBalance)} · ` : ''}ימי מחלה השנה: ${fmtH(v.sickYear || 0)}`;
     const peers = r.peers || (d.colleagues || []).filter(n => n !== r.name);
     const urgent = r.rtype !== 'vacation' && r.from <= d.today;
@@ -2376,18 +2387,12 @@ const Ref = {
         <div><span>כוננות</span><b>${r.standby || 0} ש׳</b></div><div><span>אחזקת רכב</span><b>${esc(r.car || 'אין')}</b></div>
         <div><span>החזרי נסיעות מאושרים</span><b>${fmtILS(r.travel.amount || 0)}${r.travel.tunnels ? ` <span class="muted small">(מנהרות ${fmtILS(r.travel.tunnels)})</span>` : ''}</b></div></div></div>
       <div><h2>חופשה ומחלה</h2><div class="rkv"><div><span>החודש</span><b>${absTxt}</b></div>
+        ${V.monthVac ? `<div><span>ימי חופשה החודש</span><b>${fmtH(V.monthVac)} ימים</b></div>` : ''}
         <div><span>יתרת חופשה</span><b>${V.balance == null ? '—' : fmtH(V.balance) + ' ימים'}</b></div>
+        ${V.futureApproved ? `<div><span>אושרו קדימה</span><b>${fmtH(V.futureApproved)} ימים</b></div>` : ''}
+        ${V.usedYear != null ? `<div><span>נוצלו השנה</span><b>${fmtH(V.usedYear)} ימים</b></div>` : ''}
         ${V.toUse != null ? `<div><span>לניצול עד 31.12</span><b class="${V.toUse ? 'wr' : ''}">${fmtH(V.toUse)} ימים</b></div>` : ''}
         <div><span>יתרת מחלה</span><b>${V.sick == null ? '—' : fmtH(V.sick) + ' ימים'}</b></div></div></div></div></section>`;
-    if (P.ot125 != null || P.standby != null || P.car) {
-      h += `<section class="card"><h2>הערכת רכיבים משתנים</h2><div class="rkv">
-        <div><span>שעות נוספות</span><b>${P.ot125 == null ? 'חסר ערך שעה' : fmtILS(P.ot125 + (P.ot150 || 0))}</b></div>
-        <div><span>כוננות</span><b>${P.standby == null ? 'חסר תעריף' : fmtILS(P.standby)}</b></div>
-        <div><span>אחזקת רכב</span><b>${P.car == null ? 'חסר סכום' : fmtILS(P.car)}</b></div>
-        <div><span>נסיעות</span><b>${fmtILS(P.travel || 0)}</b></div>
-        <div class="tot"><span>סה״כ משוער</span><b>${fmtILS(P.total)}${P.complete ? '' : ' <span class="muted small">(חלקי)</span>'}</b></div></div>
-        <p class="hint">הערכה בלבד. הסכום הקובע – לפי התלוש של מדור השכר.</p></section>`;
-    }
     if (r.reports) h += `<section class="card"><h2>דיווחי הביקורת בעסקים</h2><div class="stats"><div class="stat"><b>${r.reports.total}</b><span>דיווחים</span></div><div class="stat ok"><b>${r.reports.good}</b><span>ממצאים טובים</span></div><div class="stat ${r.reports.defect ? 'bad' : ''}"><b>${r.reports.defect}</b><span>ליקויים</span></div><div class="stat ok"><b>${r.reports.fixed}</b><span>תוקנו</span></div></div>
       ${r.reports.empty ? `<p class="hint">${r.reports.empty} דיווחים בלי טקסט – כדאי לכתוב בכל ביקור מה נמצא.</p>` : ''}
       ${r.reports.defects.length ? `<details><summary>הליקויים שדווחו (${r.reports.defects.length})</summary>${r.reports.defects.map(x => `<div class="bzr bad"><b>${esc(x.biz)}</b> <span class="muted small">${heDate(x.date)}${x.type ? ' · ' + esc(x.type) : ''}</span><div class="bzt">${esc(x.text)}</div></div>`).join('')}</details>` : ''}</section>`;
@@ -2663,7 +2668,7 @@ const Adm = {
       ['dayHours','שעות ביום רגיל','num'], ['friHours','שעות ביום שישי','num'], ['quota','מכסת ש״נ חודשית','num'], ['standby','שעות כוננות חודשיות','num'],
       ['workStart','שעת תחילת עבודה','text','08:00 · ריק = לפי ההגדרות'], ['friStart','שעת תחילת עבודה ביום שישי','text','רק למי שעובד בשישי'], ['car','אחזקת רכב','car'], ['km','ק״מ מאושר לחודש','num'],
       ['travelCap','תקרת החזר נסיעות ₪','num'], ['rate','תעריף לשעה ₪ (ליועץ)','num']]],
-    ['שכר וחופשה', [['vacBalance','יתרת ימי חופשה','num'], ['sickBalance','יתרת ימי מחלה','num'], ['rate125','ערך שעה נוספת 125% ₪','num'], ['rate150','ערך שעה נוספת 150% ₪','num']]]
+    ['שכר וחופשה', [['vacBalance','יתרת ימי חופשה (לתאריך הקובע בהגדרות)','num'], ['vacPre','ימי חופשה שנוצלו מ-1.1 עד התאריך הקובע','num'], ['sickBalance','יתרת ימי מחלה','num'], ['rate125','ערך שעה נוספת 125% ₪','num'], ['rate150','ערך שעה נוספת 150% ₪','num']]]
   ],
   start(tab){ if (tab) this.st.tab = tab; this.show(); },
   head(){
@@ -3466,7 +3471,7 @@ const Ext = {
     const f = n => n == null || n === '' ? '—' : fmtH(n);
     const tb = (t, rows) => `<table class="xbox"><tr><th colspan="2">${t}</th></tr>${rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>`;
     return `<div class="xboxes">${tb('מחלה וחופש', [['מחלה – ניצול', f(m.sickUsed)], ['מחלה – יתרה קודמת', f(m.sickBal)], ['חופש – ניצול', f(m.vacUsed)], ['חופש – יתרה קודמת', f(m.vacBal)]])}
-      ${tb('שעות נוספות ותוספות', [['איחורים', esc(m.late || '00:00')], ['ש״נ 125%', f(m.ot125)], ['ש״נ 150%', f(m.ot150)], ['ש״נ 175%', f(m.ot175)]].concat(m.sat ? [['שעות שבת', f(m.sat)]] : []).concat([['כוננות', f(m.standby)], ['רמת רכב', esc(m.car || '—')], ['כמות ק״מ מאושר', f(m.km)]]))}
+      ${tb('שעות נוספות ותוספות', [['איחורים', esc(m.late || '00:00')], ['ש״נ 125%', f(m.ot125)], ['ש״נ 150%', f(m.ot150)], ['ש״נ 175%', f(m.ot175)]].concat(m.sat ? [['שעות שבת', f(m.sat)]] : []).concat([['כוננות', f(m.standby)], ['רמת רכב', esc(m.car || '—')]]))}
       ${tb('סיכום שעות', [['שעות עבודה תקן', f(m.stdHours)], ['סה״כ שעות עבודה', f(m.totalHours)], ['מתוך (תקן חודשי)', f(m.monthStd)], ['סך שעות נוספות', f(m.otTotal)], ['מתוך שעות שאושרו', f(m.otApproved)]])}</div>`;
   },
   payPrint(list){
