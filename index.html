@@ -660,7 +660,7 @@ else {
   if (typeof google === 'undefined' || !google.script) DEMO = true;
 }
 
-const API_READ = /^(getBranding|whoInfo|whoByToken|getMyMonth|getReportById|getReturnedByToken|getDashboard|getMonthlyReport|getMonthlySummary|getLeaveDocs|mgrExtLinks|refBoard|refGet|refMine|refEmpGet|refChairBoard|refChairGet|hrBoard|hrDocs|payBoard|payDocs|admStaff|admMsg|admSettings|admQuota|admBiz|admLog|tskBoard|tskMine|bizBoard|bizCardMgr|myCluster|myBizCard|bizMsgList|consState|consMine|absBoard|aiState|refPayPreview|apiVer)$/;
+const API_READ = /^(getBranding|whoInfo|whoByToken|getMyMonth|getReportById|getReturnedByToken|getDashboard|getMonthlyReport|getMonthlySummary|getLeaveDocs|mgrExtLinks|refBoard|refGet|refMine|refEmpGet|refChairBoard|refChairGet|hrBoard|hrDocs|payBoard|payDocs|admStaff|admMsg|admSettings|admQuota|admBiz|admLog|tskBoard|tskMine|bizBoard|bizCardMgr|myCluster|myBizCard|bizMsgList|consState|consMine|absBoard|aiState|refPayPreview|visQueue|apiVer)$/;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function ghCall(fn, args){
   const tries = API_READ.test(fn) ? 3 : 1;
@@ -911,11 +911,12 @@ const Fun = {
     return `<section class="card"><h2>📢 הודעות לצוות</h2>
       <input id="anT" placeholder="כותרת (רשות)" maxlength="120" style="margin-bottom:8px"><textarea id="anB" rows="3" placeholder="תוכן ההודעה לכל הצוות…"></textarea>
       <div class="row between wrap" style="margin-top:8px"><label class="check" style="margin:0"><input type="checkbox" id="anU"> הודעה דחופה ❗</label><button class="btn primary" id="anGo">פרסום לכל הצוות</button></div>
-      <p class="hint">ההודעה מופיעה לכולם בכניסה לאפליקציה, עם סימן אדום עד שקוראים. מי שמסומן "הודעות מנהל גם במייל = כן" בלשונית "עובדים" – מקבל גם מייל.</p>
+      <p class="hint">ההודעה מופיעה לכולם בכניסה לאפליקציה, עם סימן אדום עד שקוראים, ונשלחת גם במייל לכל מי שיש לו מייל (חוץ ממי שסומן "לא" בעמודת "הודעות מנהל גם במייל"). מצב המסירה מוצג ליד כל הודעה.</p>
       ${f.anns.length ? `<ul class="list">${f.anns.map(a => `<li class="item"><div class="row between"><b>${a.urgent ? '❗ ' : ''}${esc(a.title || a.body.slice(0, 40))}</b><span class="muted small">${esc(a.at)}</span></div>
         ${a.title ? `<div class="small" style="white-space:pre-wrap">${esc(a.body)}</div>` : ''}
-        <details class="small" style="margin-top:4px"><summary>נקרא ע״י ${a.readers.length} מתוך ${a.readers.length + a.notRead.length}</summary>
-          ${a.readers.length ? `<div>✓ ${a.readers.map(esc).join('<br>✓ ')}</div>` : ''}${a.notRead.length ? `<div class="muted">טרם קראו: ${a.notRead.map(esc).join(', ')}</div>` : ''}</details>
+        <details class="small" style="margin-top:4px"><summary>נקרא ע״י ${a.readers.length} מתוך ${a.readers.length + a.notRead.length} · מצב מסירה</summary>
+          ${(a.delivery || []).length ? `<table class="rt3" style="margin-top:4px"><tr><th>איש צוות</th><th>מייל</th><th>באפליקציה</th></tr>${a.delivery.map(x => `<tr><td>${esc(x.name)}</td><td>${esc(x.mail || '—')}</td><td>${x.read ? '✓ נקרא ' + esc(x.read) : '<span class="muted">טרם נקרא</span>'}</td></tr>`).join('')}</table>`
+            : `${a.readers.length ? `<div>✓ ${a.readers.map(esc).join('<br>✓ ')}</div>` : ''}${a.notRead.length ? `<div class="muted">טרם קראו: ${a.notRead.map(esc).join(', ')}</div>` : ''}`}</details>
         <button class="link small" data-adel="${esc(a.id)}" style="color:var(--bad)">מחיקה</button></li>`).join('')}</ul>` : ''}</section>
       ${f.staffBdays.length || f.bdays.length || (f.annivs || []).length ? `<section class="card"><h2>🎂 ימי הולדת וימי ותק השבוע</h2>
         ${(f.annivs || []).map((b, i) => `<div class="bdr"><div><b>🎖️ ${esc(b.name)}</b> <span class="tag">${b.years} ${b.years === 1 ? 'שנה' : 'שנים'} במועצה${b.years % 5 === 0 ? ' 🏆' : ''}</span><div class="muted small">${this.when(b.inDays).replace(' 🎂', '')}</div></div>${b.phone ? `<button class="wa" data-man="${i}">ברכה בוואטסאפ</button>` : ''}</div>`).join('')}
@@ -2141,12 +2142,14 @@ const Ref = {
         <div id="rImp"></div>
         ${!d.payComplete ? '<p class="hint">חסרים בלשונית "הגדרות" נתוני השכר (אחזקת רכב, כוננות) – הדוחות יוצגו בלי הערכת שכר עד שיעודכנו.</p>' : ''}
       </section>
+      <section class="card"><div class="row wrap" style="gap:8px"><button class="btn" id="rVis">📶 ביקורים "לא בטווח" – זיהוי תקלות בשירת הים</button></div></section>
       ${readyN ? `<section class="card"><div class="alert ok" style="margin:0">✓ ${readyN} דוחות נחתמו וממתינים לשליחה לשכר. <button class="btn primary small" id="rPay" style="margin-inline-start:8px">📤 תצוגה מקדימה ושליחה לשכר</button></div></section>` : ''}
       <section class="card"><div class="row between wrap"><h2>אנשי הצוות</h2>${canPub ? `<button class="btn primary" id="rPubAll">📤 שליחה לכל מי שמוכן (${canPub})</button>` : ''}</div>
         <p class="hint" style="margin-top:6px">שיקוף אישי: העובד מקבל את השיקוף לאפליקציה, משלים הסבר היכן שנדרש וחותם. אחרי זה הוא חוזר אליך לחתימה.</p>${rows}</section>
 `;
     $('#rBack').onclick = () => Mgr.start();
     const RP = $('#rPay'); if (RP) RP.onclick = () => PayRel.show(st.month);
+    $('#rVis').onclick = () => VisQ.show(st.month);
     $$('[data-mn]').forEach(b => b.onclick = () => this.board(shiftMonth(st.month, +b.dataset.mn)));
     $$('[data-ro]').forEach(b => b.onclick = () => this.open(d.people[+b.dataset.ro].name));
     $$('[data-rpub]').forEach(b => b.onclick = async () => {
@@ -2388,6 +2391,7 @@ const Ref = {
     } else if (F) {
       h += `<section class="card"><h2>פעילות בשטח <span class="muted small">שירת הים</span></h2>
         <div class="stats">${k(fmtH(F.hours), 'שעות בעסקים')}${k(F.pct + '%', 'מתוך שעות העבודה', F.pct < 40 ? 'pending' : '')}${k(F.visits, 'ביקורות · ' + F.days + ' ימים')}${k(F.visitedAssigned + ' / ' + F.assigned, 'עסקים בפיקוחך שבוקרו')}</div>
+        ${F.gpsFixed ? `<div class="rstrip">📶 ${F.gpsFixed} ביקורים שסומנו בשירת הים "לא בטווח" הוכרו כביקורים תקינים – לפי הסבר בדיווח (תקלה בשירת הים) או באישור מנהל המחלקה.</div>` : ''}
         <div class="rstrip">⏱️ <b>${F.pct}%</b> משעות העבודה בעסקים. <b>${Math.max(0, 100 - F.pct)}%</b> הנותרים – נסיעות בין עסקים, עבודה משרדית, ישיבות, הכנת דוחות וכד׳.</div>
         <div class="rstrip">קצב יום ממוצע: מהכניסה בשעון לביקורת הראשונה <b>${hmS(F.gapIn)}</b> · מהביקורת האחרונה ליציאה <b>${hmS(F.gapOut)}</b> · משך ביקורת חציוני <b>${F.median} דק׳</b> · תדירות: ${F.freq.more} עסקים 3+ פעמים, ${F.freq.two} פעמיים, ${F.freq.one} פעם אחת</div></section>`;
     }
@@ -2918,7 +2922,7 @@ const Adm = {
 const TSS = { NEW:'טרם החל טיפול', WORK:'בטיפול', EXT:'ממתין לגורם חיצוני', WAIT:'ממתין לאישור מנהל', DONE:'הושלם' };
 const BZC = { 'תקין':'ok', 'במעקב':'pending', 'ליקוי פתוח':'pending', 'ליקוי חמור':'bad', 'מושעה':'bad' };
 const FCL = { good:['💚','ממצא חיובי','ok'], defect:['⚠️','ליקוי','bad'], req:['🛠️','דרישה להשלמה','pe'], fixed:['✅','ליקוי שתוקן','ok'], instr:['📣','הנחיה שניתנה',''], routine:['📝','דיווח שגרתי',''], tech:['📶','תקלה בשירת הים',''], unclear:['❓','מצריך בירור','pe'] };
-const fndHtml = (r, mgr) => !r.f || !r.f.length ? '' : `<div class="fnd">${r.f.map((y, i) => { const k = FCL[y.c] || FCL.routine; return `<div class="fi ${k[2]}"><span class="fk">${k[0]} ${k[1]}</span><span>${y.t ? `<b>${esc(y.t)}:</b> ` : ''}${esc(y.d)}${y.a ? ` <span class="fa">← ${esc(y.a)}</span>` : ''}</span>${mgr ? `<select class="small" data-fx="${esc(r.id)}|${i}" title="שינוי סיווג">${Object.keys(FCL).map(c => `<option value="${c}" ${c === y.c ? 'selected' : ''}>${FCL[c][1]}</option>`).join('')}<option value="del">✕ הסרת הממצא</option></select>` : ''}</div>`; }).join('')}</div>`;
+const fndHtml = (r, mgr) => !r.f || !r.f.length ? '' : `<div class="fnd">${r.f.map((y, i) => { const k = FCL[y.c] || FCL.routine; return `<div class="fi ${k[2]}"><span class="fk">${k[0]} ${k[1]}</span><span>${y.t ? `<b>${esc(y.t)}:</b> ` : ''}${esc(y.d)}${y.a ? ` <span class="fa">← ${esc(y.a)}</span>` : ''}</span>${mgr && ['defect','req','unclear'].indexOf(y.c) >= 0 ? `<button class="link small" data-f2t="${esc(r.id)}|${i}">📋 למשימה</button>` : ''}${mgr ? `<select class="small" data-fx="${esc(r.id)}|${i}" title="שינוי סיווג">${Object.keys(FCL).map(c => `<option value="${c}" ${c === y.c ? 'selected' : ''}>${FCL[c][1]}</option>`).join('')}<option value="del">✕ הסרת הממצא</option></select>` : ''}</div>`; }).join('')}</div>`;
 const RPC = { good:['💚','ממצא טוב','ok'], defect:['⚠️','ליקוי','bad'], fixed:['✅','תוקן','ok'], info:['📝','דיווח',''], empty:['·','ללא טקסט',''] };
 const waUrl = (n, t) => 'https:' + '/' + '/wa.me/' + n + (t != null ? '?text=' + encodeURIComponent(t) : '');
 const Biz = {
@@ -2933,7 +2937,7 @@ const Biz = {
     if (!L.length) return '<p class="empty">עדיין אין דיווחים מיובאים לעסק הזה.</p>';
     return L.map(r => { const k = RPC[r.c] || RPC.info; return `<div class="bzr ${k[2]}"><div class="row between wrap"><span><b>${k[0]} ${k[1]}</b>${r.type && (r.c === 'defect' || r.c === 'fixed') ? ' · ' + esc(r.type) : ''}${r.mgr ? ' <span class="muted small">(מיון ידני)</span>' : ''}</span><span class="muted small">${heDate(r.date)} ${esc(r.from || '')}${r.insp ? ' · ' + esc(r.insp) : ''}</span></div>
       ${r.f && r.f.length ? fndHtml(r, mgr) + (r.text ? `<details class="bzfull"><summary>לדיווח המלא</summary><div class="bzt">${esc(r.text)}</div></details>` : '') : r.text ? this.txt(r) : ''}
-      ${mgr ? `<div class="row wrap" style="gap:6px;margin-top:4px"><select class="small" data-rc=""${esc(r.id)}">${['good','defect','fixed','info'].map(c => `<option value="${c}" ${r.c === c ? 'selected' : ''}>${RPC[c][1]}</option>`).join('')}</select>${r.c === 'defect' ? `<button class="btn small" data-r2t="${esc(r.id)}">📋 למשימה</button>` : ''}</div>` : ''}</div>`; }).join('');
+      ${mgr ? `<div class="row wrap" style="gap:6px;margin-top:4px"><select class="small" data-rc="${esc(r.id)}">${['good','defect','fixed','info'].map(c => `<option value="${c}" ${r.c === c ? 'selected' : ''}>${RPC[c][1]}</option>`).join('')}</select>${r.c === 'defect' ? `<button class="btn small" data-r2t="${esc(r.id)}">📋 למשימה</button>` : ''}</div>` : ''}</div>`; }).join('');
   },
   cardHtml(c, mgr){
     const T = (c.taskList || []);
@@ -2949,7 +2953,7 @@ const Biz = {
         <label>הערות פנימיות<textarea id="bzNotes" rows="2">${esc(c.notes || '')}</textarea></label>
         <button class="btn primary" id="bzSave">שמירה</button>
         <p class="hint">המצב הכשרותי מחושב לבד: ליקוי פתוח בדיווח ← "ליקוי פתוח"; משימה דחופה פתוחה ← "ליקוי חמור"; משימה פתוחה ← "במעקב". "מושעה" – רק ידנית.</p></section>` : ''}
-      ${c.open.length ? `<section class="card"><h2>ליקויים פתוחים <span class="count">${c.open.length}</span></h2>${c.open.map(o => `<div class="bzr bad"><div class="muted small">${heDate(o.date)}${o.type ? ' · ' + esc(o.type) : ''}</div>${this.txt(o)}${mgr ? `<button class="btn small" data-r2t="${esc(o.id)}" style="margin-top:4px">📋 למשימה</button>` : ''}</div>`).join('')}<p class="hint">ליקוי נסגר כשמגיע אחריו דיווח "תוקן" או "ממצא טוב" באותו עסק.</p></section>` : ''}
+      ${c.open.length ? `<section class="card"><h2>ליקויים פתוחים <span class="count">${c.open.length}</span></h2>${c.open.map(o => `<div class="bzr bad"><div class="muted small">${heDate(o.date)}${o.type ? ' · <b>' + esc(o.type) + '</b>' : ''}${o.recur > 1 ? ` · <span class="badge bad">ליקוי חוזר ×${o.recur} (מאז ${heDate(o.first)})</span>` : ''}</div>${this.txt(o)}${mgr ? `<button class="btn small" data-r2t="${esc(o.id)}" style="margin-top:4px">📋 למשימה</button>` : ''}</div>`).join('')}<p class="hint">ליקוי נסגר כשמגיע אחריו דיווח שאותו נושא תוקן או תקין. אותו נושא שחוזר – מוצג פעם אחת כ"ליקוי חוזר".</p></section>` : ''}
       ${T.length ? `<section class="card"><h2>משימות בעסק</h2>${T.map(t => `<div class="item">${Tsk.sumLine(t, (this.st.d || this.st.m || {}).today || isoDate(new Date()), mgr)}</div>`).join('')}</section>` : ''}
       <section class="card"><h2>דיווחי ביקורת</h2>${this.rptHtml(c.reports, mgr)}</section>`;
   },
@@ -3025,6 +3029,7 @@ const Biz = {
     $('#bzSave').onclick = async e => { busy(e.target, true); try { await api('bizSave', S.key, c.name, { call:$('#bzCall').value, domain:$('#bzDom').value, manual:$('#bzSus').checked ? 'מושעה' : '', notes:$('#bzNotes').value }); toast('נשמר ✓', 'ok'); this.st.d = null; this.card(name); } catch(err){ toast(errMsg(err), 'bad', 6000); busy(e.target, false); } };
     $$('[data-fx]').forEach(s => s.onchange = async () => { const [id, i] = s.dataset.fx.split('|'); try { await api('aiSetFinding', S.key, id, +i, s.value); toast('הסיווג עודכן ✓', 'ok'); this.st.d = null; this.card(name); } catch(err){ toast(errMsg(err), 'bad', 6000); } });
     $$('[data-rc]').forEach(s => s.onchange = async () => { try { await api('rptSetClass', S.key, s.dataset.rc, s.value); toast('המיון עודכן ✓', 'ok'); this.st.d = null; this.card(name); } catch(err){ toast(errMsg(err), 'bad', 6000); } });
+    $$('[data-f2t]').forEach(b => b.onclick = () => { const [id, i] = b.dataset.f2t.split('|'); const r = c.reports.find(x => x.id === id), y = r && r.f && r.f[+i]; if (!y) return; this.toTask(c.name, c.insp, { type: y.t, text: y.d + (y.a ? ' – לביצוע: ' + y.a : ''), date: r.date }, () => this.card(name)); });
     $$('[data-r2t]').forEach(b => b.onclick = () => { const id = b.dataset.r2t, o = c.open.find(x => x.id === id) || c.reports.find(x => x.id === id); this.toTask(c.name, c.insp, o, () => this.card(name)); });
   },
 
@@ -3244,6 +3249,33 @@ const PayRel = {
       try { const r = await api('refRelease', S.key, d.month, d.ready.filter(p => sel[p.name]).map(p => p.name)); toast(`נשלחו לשכר ${r.sent.length} דוחות ✓`, 'ok', 6000); this.show(d.month); }
       catch(e){ toast(errMsg(e), 'bad', 7000); busy(SB, false); delete SB.dataset.arm; }
     };
+  }
+};
+
+const VisQ = {
+  st: { d:null },
+  async show(month){
+    app.innerHTML = loading();
+    let d; try { d = await api('visQueue', S.key, month); } catch(e){ app.innerHTML = `<section class="card"><div class="alert bad">${esc(errMsg(e))}</div></section>`; return; }
+    this.st.d = d; this.render();
+  },
+  render(){
+    const d = this.st.d;
+    const tag = x => x.dec === 'ok' ? '<span class="rpill ok">אושר ע״י המנהל</span>' : x.dec === 'no' ? '<span class="rpill bad">לא הוכר</span>' : x.tech ? '<span class="rpill ok">הוכר אוטומטית – תקלה בשירת הים</span>' : '<span class="rpill w">לבדיקתך</span>';
+    const row = (p, x, i, j) => `<div class="bzr ${x.ok ? 'ok' : ''}"><div class="row between wrap"><span><b>${esc(x.biz)}</b> <span class="muted small">${heDate(x.date)} · ${esc(x.from || '?')}–${esc(x.to || '?')}</span></span>${tag(x)}</div>
+      <div class="bzt">${x.rep ? esc(x.rep) : '<span class="muted">אין דיווח טקסט לביקור הזה</span>'}</div>
+      <div class="row wrap" style="gap:6px;margin-top:4px">${x.dec !== 'ok' ? `<button class="btn small ok" data-vd="${i}|${j}|ok">✓ ביקור תקין</button>` : ''}${x.dec !== 'no' ? `<button class="btn small" data-vd="${i}|${j}|no">✗ לא להכיר</button>` : ''}${x.dec ? `<button class="link small" data-vd="${i}|${j}|">ביטול החלטה</button>` : ''}</div></div>`;
+    const open = d.people.reduce((a, p) => a + p.items.filter(x => !x.ok && !x.dec).length, 0);
+    app.innerHTML = Tsk.head('📶 ביקורים "לא בטווח" – ' + d.monthHe, 'ביקורים שסומנו בשירת הים "לא בטווח", מול מה שהמפקח כתב בדיווח', 'vqBack') + `
+      <section class="card"><p class="hint" style="margin:0">ביקור שהמפקח הסביר בדיווח שהייתה תקלה בשירת הים (ניתוק, מיקום לא נקלט, לא התאפשר לדווח בטווח) – <b>מוכר לבד</b> כביקור תקין, ביומן ובשיקוף. השאר – לבדיקתך, בלחיצה אחת.${open ? ` <b>${open} ממתינים לבדיקתך.</b>` : ''}</p></section>
+      ${d.people.map((p, i) => `<section class="card"><h2>${esc(p.name)} <span class="count">${p.items.length}</span></h2>${p.items.map((x, j) => row(p, x, i, j)).join('')}</section>`).join('') || '<section class="card"><p class="empty">אין החודש ביקורים "לא בטווח".</p></section>'}`;
+    $('#vqBack').onclick = () => Ref.board(d.month);
+    $$('[data-vd]').forEach(b => b.onclick = async () => {
+      const [i, j, dec] = b.dataset.vd.split('|'), p = d.people[+i], x = p.items[+j];
+      busy(b, true);
+      try { await api('visDecide', S.key, d.month, p.name, x.k, dec); x.dec = dec; x.ok = dec ? dec === 'ok' : x.tech; this.render(); toast('עודכן ✓', 'ok'); }
+      catch(e){ toast(errMsg(e), 'bad', 6000); busy(b, false); }
+    });
   }
 };
 
