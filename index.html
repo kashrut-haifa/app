@@ -46,6 +46,10 @@
   .rmgr{margin-top:6px;font-size:13px;background:#fff8e6;border-radius:8px;padding:6px 8px}.redb{padding:0 4px;margin:0}
   .xpp .rt3 td,.xpp .rt3 th{padding:1px 6px;font-size:10px;line-height:1.2}#printArea .xpp .rt3 .small{font-size:9.5px;display:inline;margin-right:4px}.xpp .xbox td,.xpp .xbox th{padding:2px 6px;font-size:10.5px}#printArea .xpp .rstrip{display:inline-block;padding:3px 8px;margin:4px 0 0 4px;font-size:10.5px}.xpp .xboxes{margin-top:4px}
   .livechip{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:60;background:#1f3a5f;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:inherit;font-weight:700;box-shadow:0 6px 18px rgba(16,24,40,.25);cursor:pointer}
+  .fnd{display:flex;flex-direction:column;gap:4px;margin:6px 0}
+  .fnd .fi{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;padding:4px 8px;border-radius:8px;background:#f7f8fa;font-size:13.5px}
+  .fnd .fi.ok{background:#eefaf3}.fnd .fi.bad{background:#fef3f2}.fnd .fi.pe{background:#fff7e6}
+  .fnd .fk{font-weight:700;white-space:nowrap}.fa{color:#8a4b00;font-weight:600}.fnd select{margin-inline-start:auto}
   .bzi{cursor:pointer}.bzr{border-right:3px solid #dde3ea;padding:6px 10px;margin:6px 0;background:#fafbfc;border-radius:8px}.bzr.bad{border-right-color:var(--bad,#d92d20)}.bzr.ok{border-right-color:#12b76a}.bzt{font-size:14px;margin-top:2px}.bzfull summary{font-size:12px;color:#475467;cursor:pointer;margin-top:2px}.bzkv{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin-top:10px}.bzkv span{display:block;font-size:12px;color:#667085;font-weight:600}.bzsent{opacity:.6}
   .tcard{cursor:pointer}.tcard.tlate{border-right:4px solid var(--bad,#d92d20)}.tdet{margin-top:8px;border-top:1px dashed #dde3ea;padding-top:8px}
   .tk{font-size:14px;margin-bottom:6px}.tk span{display:block;font-size:12px;color:#667085;font-weight:600}.tact{background:#f6f8fb;border-radius:10px;padding:10px;margin-top:8px}
@@ -655,7 +659,7 @@ else {
   if (typeof google === 'undefined' || !google.script) DEMO = true;
 }
 
-const API_READ = /^(getBranding|whoInfo|whoByToken|getMyMonth|getReportById|getReturnedByToken|getDashboard|getMonthlyReport|getMonthlySummary|getLeaveDocs|mgrExtLinks|refBoard|refGet|refMine|refEmpGet|refChairBoard|refChairGet|hrBoard|hrDocs|payBoard|payDocs|admStaff|admMsg|admSettings|admQuota|admBiz|admLog|tskBoard|tskMine|bizBoard|bizCardMgr|myCluster|myBizCard|bizMsgList|consState|consMine|absBoard|apiVer)$/;
+const API_READ = /^(getBranding|whoInfo|whoByToken|getMyMonth|getReportById|getReturnedByToken|getDashboard|getMonthlyReport|getMonthlySummary|getLeaveDocs|mgrExtLinks|refBoard|refGet|refMine|refEmpGet|refChairBoard|refChairGet|hrBoard|hrDocs|payBoard|payDocs|admStaff|admMsg|admSettings|admQuota|admBiz|admLog|tskBoard|tskMine|bizBoard|bizCardMgr|myCluster|myBizCard|bizMsgList|consState|consMine|absBoard|aiState|apiVer)$/;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function ghCall(fn, args){
   const tries = API_READ.test(fn) ? 3 : 1;
@@ -2326,6 +2330,14 @@ const Ref = {
     $$('[data-pv]').forEach(el => el.onchange = () => { st.sum.prev[el.dataset.pv] = el.value; this.save(); });
   },
 
+  rptFc(R){
+    const F = R.fc, st = (n, l, c) => `<div class="stat ${c || ''}"><b>${n}</b><span>${l}</span></div>`;
+    const L = R.open || [];
+    return `<section class="card"><h2>דיווחי הביקורת בעסקים</h2>
+      <div class="stats">${st(R.total, 'דיווחים')}${st(F.good, 'ממצאים חיוביים', 'ok')}${st(F.defect, 'ליקויים', F.defect ? 'bad' : '')}${st(F.req, 'דרישות להשלמה', F.req ? 'pending' : '')}${st(F.fixed, 'ליקויים שתוקנו', 'ok')}${F.unclear ? st(F.unclear, 'לבירור', 'pending') : ''}</div>
+      <p class="hint">הספירה היא לפי <b>ממצאים</b> – דיווח אחד יכול לכלול כמה ממצאים מסוגים שונים.${F.tech ? ` · ${F.tech} תקלות בשירת הים (לא ליקוי בעסק).` : ''}${R.empty ? ` · ${R.empty} דיווחים בלי טקסט.` : ''}</p>
+      ${L.length ? `<details open><summary>מה מצריך טיפול (${L.length})</summary>${L.map(x => { const k = FCL[x.c] || FCL.defect; return `<div class="bzr ${k[2] === 'pe' ? '' : k[2]}"><div><b>${esc(x.biz)}</b> <span class="muted small">${heDate(x.date)} · ${k[0]} ${k[1]}</span></div><div>${x.t ? `<b>${esc(x.t)}:</b> ` : ''}${esc(x.d)}</div>${x.a ? `<div class="fa">← ${esc(x.a)}</div>` : ''}</div>`; }).join('')}</details>` : ''}</section>`;
+  },
   timeline(r){
     const T0 = 7 * 60, T1 = 17 * 60;
     let lo = T0, hi = T1;
@@ -2395,7 +2407,8 @@ const Ref = {
         ${V.usedYear != null ? `<div><span>נוצלו השנה</span><b>${fmtH(V.usedYear)} ימים</b></div>` : ''}
         ${V.toUse != null ? `<div><span>לניצול עד 31.12</span><b class="${V.toUse ? 'wr' : ''}">${fmtH(V.toUse)} ימים</b></div>` : ''}
         <div><span>יתרת מחלה</span><b>${V.sick == null ? '—' : fmtH(V.sick) + ' ימים'}</b></div></div></div></div></section>`;
-    if (r.reports) h += `<section class="card"><h2>דיווחי הביקורת בעסקים</h2><div class="stats"><div class="stat"><b>${r.reports.total}</b><span>דיווחים</span></div><div class="stat ok"><b>${r.reports.good}</b><span>ממצאים טובים</span></div><div class="stat ${r.reports.defect ? 'bad' : ''}"><b>${r.reports.defect}</b><span>ליקויים</span></div><div class="stat ok"><b>${r.reports.fixed}</b><span>תוקנו</span></div></div>
+    if (r.reports && r.reports.fc) h += this.rptFc(r.reports);
+    else if (r.reports) h += `<section class="card"><h2>דיווחי הביקורת בעסקים</h2><div class="stats"><div class="stat"><b>${r.reports.total}</b><span>דיווחים</span></div><div class="stat ok"><b>${r.reports.good}</b><span>ממצאים טובים</span></div><div class="stat ${r.reports.defect ? 'bad' : ''}"><b>${r.reports.defect}</b><span>ליקויים</span></div><div class="stat ok"><b>${r.reports.fixed}</b><span>תוקנו</span></div></div>
       ${r.reports.empty ? `<p class="hint">${r.reports.empty} דיווחים בלי טקסט – כדאי לכתוב בכל ביקור מה נמצא.</p>` : ''}
       ${r.reports.defects.length ? `<details><summary>הליקויים שדווחו (${r.reports.defects.length})</summary>${r.reports.defects.map(x => `<div class="bzr bad"><b>${esc(x.biz)}</b> <span class="muted small">${heDate(x.date)}${x.type ? ' · ' + esc(x.type) : ''}</span><div class="bzt">${esc(x.text)}</div></div>`).join('')}</details>` : ''}</section>`;
     h += `<section class="card"><h2>נקודות לשימור ולשיפור</h2><div class="rgrid2">
@@ -2566,7 +2579,7 @@ const Ref = {
       <div class="two" style="margin-top:4mm">
         <div class="box sm"><b>כוננות, רכב ונסיעות:</b> כוננות <b>${r.standby || 0} ש׳</b> · אחזקת רכב <b>${esc(r.car || 'אין')}</b> · נסיעות <b>${fmtILS(r.travel.amount || 0)}</b></div>
         <div class="box sm"><b>חופשה ומחלה:</b> ${abs || 'אין היעדרויות'}${V.balance != null ? ` · יתרת חופשה <b>${fmtH(V.balance)}</b>` : ''}${V.toUse != null ? ` · לניצול עד 31.12 <b>${fmtH(V.toUse)}</b>` : ''}</div></div>
-      ${r.reports ? `<div class="box sm" style="margin-top:3mm"><b>דיווחי ביקורת בעסקים:</b> ${r.reports.total} דיווחים · ${r.reports.good} ממצאים טובים · ${r.reports.defect} ליקויים · ${r.reports.fixed} תוקנו${r.reports.empty ? ` · ${r.reports.empty} ללא טקסט` : ''}</div>` : ''}
+      ${r.reports && r.reports.fc ? `<div class="box sm" style="margin-top:3mm"><b>דיווחי ביקורת בעסקים:</b> ${r.reports.total} דיווחים · ממצאים: ${r.reports.fc.good} חיוביים · ${r.reports.fc.defect} ליקויים · ${r.reports.fc.req} דרישות להשלמה · ${r.reports.fc.fixed} תוקנו${r.reports.fc.unclear ? ` · ${r.reports.fc.unclear} לבירור` : ''}${r.reports.fc.tech ? ` · ${r.reports.fc.tech} תקלות בשירת הים` : ''}${(r.reports.open || []).length ? '<br>' + r.reports.open.slice(0, 8).map(x => `${esc(x.biz)} (${dmy(x.date)}): ${esc(x.t ? x.t + ' – ' : '')}${esc(x.d)}${x.a ? ' ← ' + esc(x.a) : ''}`).join(' · ') : ''}</div>` : r.reports ? `<div class="box sm" style="margin-top:3mm"><b>דיווחי ביקורת בעסקים:</b> ${r.reports.total} דיווחים · ${r.reports.good} ממצאים טובים · ${r.reports.defect} ליקויים · ${r.reports.fixed} תוקנו${r.reports.empty ? ` · ${r.reports.empty} ללא טקסט` : ''}</div>` : ''}
       <h2>נקודות לשימור ולשיפור</h2>
       <div class="two"><div class="box sm"><b>💚 לשימור</b><br>${(r.keep || []).map(esc).join('<br>') || '—'}</div><div class="box sm"><b>🎯 לשיפור</b><br>${(r.improve || []).map(esc).join('<br>') || 'אין – כל הכבוד!'}</div></div>
       ${(f.summary || {}).mgrNote ? `<div class="box sm" style="margin-top:3mm"><b>הערת מנהל המחלקה:</b> ${esc(f.summary.mgrNote)}</div>` : ''}
@@ -2895,6 +2908,8 @@ const Adm = {
 
 const TSS = { NEW:'טרם החל טיפול', WORK:'בטיפול', EXT:'ממתין לגורם חיצוני', WAIT:'ממתין לאישור מנהל', DONE:'הושלם' };
 const BZC = { 'תקין':'ok', 'במעקב':'pending', 'ליקוי פתוח':'pending', 'ליקוי חמור':'bad', 'מושעה':'bad' };
+const FCL = { good:['💚','ממצא חיובי','ok'], defect:['⚠️','ליקוי','bad'], req:['🛠️','דרישה להשלמה','pe'], fixed:['✅','ליקוי שתוקן','ok'], instr:['📣','הנחיה שניתנה',''], routine:['📝','דיווח שגרתי',''], tech:['📶','תקלה בשירת הים',''], unclear:['❓','מצריך בירור','pe'] };
+const fndHtml = (r, mgr) => !r.f || !r.f.length ? '' : `<div class="fnd">${r.f.map((y, i) => { const k = FCL[y.c] || FCL.routine; return `<div class="fi ${k[2]}"><span class="fk">${k[0]} ${k[1]}</span><span>${y.t ? `<b>${esc(y.t)}:</b> ` : ''}${esc(y.d)}${y.a ? ` <span class="fa">← ${esc(y.a)}</span>` : ''}</span>${mgr ? `<select class="small" data-fx="${esc(r.id)}|${i}" title="שינוי סיווג">${Object.keys(FCL).map(c => `<option value="${c}" ${c === y.c ? 'selected' : ''}>${FCL[c][1]}</option>`).join('')}<option value="del">✕ הסרת הממצא</option></select>` : ''}</div>`; }).join('')}</div>`;
 const RPC = { good:['💚','ממצא טוב','ok'], defect:['⚠️','ליקוי','bad'], fixed:['✅','תוקן','ok'], info:['📝','דיווח',''], empty:['·','ללא טקסט',''] };
 const waUrl = (n, t) => 'https:' + '/' + '/wa.me/' + n + (t != null ? '?text=' + encodeURIComponent(t) : '');
 const Biz = {
@@ -2908,8 +2923,8 @@ const Biz = {
   rptHtml(L, mgr){
     if (!L.length) return '<p class="empty">עדיין אין דיווחים מיובאים לעסק הזה.</p>';
     return L.map(r => { const k = RPC[r.c] || RPC.info; return `<div class="bzr ${k[2]}"><div class="row between wrap"><span><b>${k[0]} ${k[1]}</b>${r.type && (r.c === 'defect' || r.c === 'fixed') ? ' · ' + esc(r.type) : ''}${r.mgr ? ' <span class="muted small">(מיון ידני)</span>' : ''}</span><span class="muted small">${heDate(r.date)} ${esc(r.from || '')}${r.insp ? ' · ' + esc(r.insp) : ''}</span></div>
-      ${r.text ? this.txt(r) : ''}
-      ${mgr ? `<div class="row wrap" style="gap:6px;margin-top:4px"><select class="small" data-rc="${esc(r.id)}">${['good','defect','fixed','info'].map(c => `<option value="${c}" ${r.c === c ? 'selected' : ''}>${RPC[c][1]}</option>`).join('')}</select>${r.c === 'defect' ? `<button class="btn small" data-r2t="${esc(r.id)}">📋 למשימה</button>` : ''}</div>` : ''}</div>`; }).join('');
+      ${r.f && r.f.length ? fndHtml(r, mgr) + (r.text ? `<details class="bzfull"><summary>לדיווח המלא</summary><div class="bzt">${esc(r.text)}</div></details>` : '') : r.text ? this.txt(r) : ''}
+      ${mgr ? `<div class="row wrap" style="gap:6px;margin-top:4px"><select class="small" data-rc=""${esc(r.id)}">${['good','defect','fixed','info'].map(c => `<option value="${c}" ${r.c === c ? 'selected' : ''}>${RPC[c][1]}</option>`).join('')}</select>${r.c === 'defect' ? `<button class="btn small" data-r2t="${esc(r.id)}">📋 למשימה</button>` : ''}</div>` : ''}</div>`; }).join('');
   },
   cardHtml(c, mgr){
     const T = (c.taskList || []);
@@ -2935,6 +2950,25 @@ const Biz = {
     try { this.st.d = await api('bizBoard', S.key); } catch(e){ app.innerHTML = `<section class="card"><div class="alert bad">${esc(errMsg(e))}</div></section>`; return; }
     this.renderBoard();
   },
+  async aiBox(){
+    const box = $('#aiBox'); if (!box) return;
+    let a; try { a = await api('aiState', S.key); } catch(e){ return; }
+    if (!a || !a.on || !$('#aiBox')) return;
+    box.innerHTML = `<div class="alert ${a.left ? 'warn' : 'ok'}" style="margin-top:10px">🧠 ניתוח הדיווחים לפי משמעות: <b>${a.done}</b> נותחו${a.left ? ` · <b>${a.left}</b> ממתינים (הניתוח רץ לבד ברקע בשעות העבודה)` : ' – הכול מעודכן ✓'}${a.err ? ` · ${a.err} נכשלו וינוסו שוב` : ''}
+      ${a.left ? '<button class="btn small" id="aiNow" style="margin-inline-start:8px">ניתוח עכשיו</button>' : ''}</div>`;
+    const b = $('#aiNow');
+    if (b) b.onclick = async () => {
+      b.disabled = true;
+      for (let k = 0; k < 30; k++){
+        b.textContent = 'מנתח…';
+        let r; try { r = await api('aiRunNow', S.key); } catch(e){ toast(errMsg(e), 'bad', 6000); break; }
+        if (r.busy){ await sleep(4000); continue; }
+        if (!r.done || !r.left || !$('#aiNow')) break;
+        b.textContent = `מנתח… נשארו ${r.left}`;
+      }
+      this.st.d = null; this.aiBox();
+    };
+  },
   renderBoard(){
     const d = this.st.d, F = this.st.f, q = F.q.trim();
     const areas = d.list.map(b => b.area).filter((x, i, A) => x && A.indexOf(x) === i).sort();
@@ -2946,7 +2980,7 @@ const Biz = {
       <section class="card"><div class="stats">${st(d.list.length, 'עסקים', '', '')}${st(cnt('ליקוי פתוח') + cnt('ליקוי חמור'), 'עם ליקוי', 'bad', 'ליקוי פתוח')}${st(cnt('במעקב'), 'במעקב', 'pending', 'במעקב')}${st(cnt('מושעה'), 'מושעים', '', 'מושעה')}</div>
         <div class="row wrap" style="gap:8px;margin-top:10px"><button class="btn primary" id="bzMsg">📲 הודעה לבעלי העסקים</button>
         <label class="btn" style="cursor:pointer">📥 ייבוא מאגר עסקים (אקסל)<input type="file" id="bzImp" hidden accept=".xlsx"></label></div><div id="bzImpR"></div>
-        <p class="hint">דיווחי הביקורת (עם הטקסט) נקלטים מהקובץ של שירת הים – בכפתור "ייבוא קבצים" שבמסך השיקוף.</p></section>
+        <p class="hint">דיווחי הביקורת (עם הטקסט) נקלטים מהקובץ של שירת הים – בכפתור "ייבוא קבצים" שבמסך השיקוף.</p><div id="aiBox"></div></section>
       ${d.suggest.length ? `<section class="card"><h2>ליקויים בלי משימה – הצעות <span class="count">${d.suggest.length}</span></h2><p class="hint" style="margin-top:-6px">רק אתה מחליט אם לפתוח משימה.</p>${d.suggest.map((s, i) => `<div class="bzr bad"><div class="row between wrap"><b>${esc(s.biz)}</b><span class="muted small">${heDate(s.open.date)} · ${esc(s.insp)}</span></div>${this.txt(s.open)}<button class="btn small" data-sg="${i}" style="margin-top:4px">📋 למשימה</button></div>`).join('')}</section>` : ''}
       <section class="card"><div class="row wrap" style="gap:8px"><input id="bzQ" placeholder="🔍 חיפוש עסק, כתובת, בעלים או משגיח" value="${esc(F.q)}" style="flex:1;min-width:200px">
         <select id="bzD"><option value="">כל התחומים</option>${d.domains.map(x => `<option ${F.dom === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
@@ -2956,6 +2990,7 @@ const Biz = {
         <div class="muted small" style="margin:8px 0">${L.length} עסקים</div><div id="bzL">${L.slice(0, 200).map(b => this.line(b, true)).join('') || '<p class="empty">לא נמצאו עסקים.</p>'}</div>${L.length > 200 ? '<p class="hint">מוצגים 200 הראשונים – אפשר לצמצם בחיפוש.</p>' : ''}</section>`;
     $('#bzBack').onclick = () => Mgr.start();
     $('#bzMsg').onclick = () => this.msg();
+    this.aiBox();
     $('#bzImp').onchange = async e => { const f = e.target.files[0]; if (!f) return; $('#bzImpR').innerHTML = '<div class="alert warn">קולט…</div>';
       try { const r = await api('bizImport', S.key, { name:f.name, b64:(await readDataUrl(f)).split(',')[1] }); toast(`נקלטו ${r.count} עסקים ✓`, 'ok'); if (r.unknownInsp.length) toast('מפקחים שלא זוהו: ' + r.unknownInsp.join(', '), 'bad', 8000); this.board(); }
       catch(err){ $('#bzImpR').innerHTML = `<div class="alert bad">${esc(errMsg(err))}</div>`; } };
@@ -2975,6 +3010,7 @@ const Biz = {
     app.innerHTML = Tsk.head('🏪 כרטיס עסק', esc(c.name), 'bcBack') + this.cardHtml(c, true);
     $('#bcBack').onclick = () => this.st.d ? this.renderBoard() : this.board();
     $('#bzSave').onclick = async e => { busy(e.target, true); try { await api('bizSave', S.key, c.name, { call:$('#bzCall').value, domain:$('#bzDom').value, manual:$('#bzSus').checked ? 'מושעה' : '', notes:$('#bzNotes').value }); toast('נשמר ✓', 'ok'); this.st.d = null; this.card(name); } catch(err){ toast(errMsg(err), 'bad', 6000); busy(e.target, false); } };
+    $$('[data-fx]').forEach(s => s.onchange = async () => { const [id, i] = s.dataset.fx.split('|'); try { await api('aiSetFinding', S.key, id, +i, s.value); toast('הסיווג עודכן ✓', 'ok'); this.st.d = null; this.card(name); } catch(err){ toast(errMsg(err), 'bad', 6000); } });
     $$('[data-rc]').forEach(s => s.onchange = async () => { try { await api('rptSetClass', S.key, s.dataset.rc, s.value); toast('המיון עודכן ✓', 'ok'); this.st.d = null; this.card(name); } catch(err){ toast(errMsg(err), 'bad', 6000); } });
     $$('[data-r2t]').forEach(b => b.onclick = () => { const id = b.dataset.r2t, o = c.open.find(x => x.id === id) || c.reports.find(x => x.id === id); this.toTask(c.name, c.insp, o, () => this.card(name)); });
   },
