@@ -45,6 +45,7 @@
   .redit{margin-top:8px;background:#f6f8fb;border:1px solid #dde3ea;border-radius:10px;padding:10px}.redit label{font-size:13px;margin-bottom:8px}.redit textarea,.redit input:not([type=checkbox]){width:100%}
   .rmgr{margin-top:6px;font-size:13px;background:#fff8e6;border-radius:8px;padding:6px 8px}.redb{padding:0 4px;margin:0}
   .xpp .rt3 td,.xpp .rt3 th{padding:1px 6px;font-size:10px;line-height:1.2}#printArea .xpp .rt3 .small{font-size:9.5px;display:inline;margin-right:4px}.xpp .xbox td,.xpp .xbox th{padding:2px 6px;font-size:10.5px}#printArea .xpp .rstrip{display:inline-block;padding:3px 8px;margin:4px 0 0 4px;font-size:10.5px}.xpp .xboxes{margin-top:4px}
+  .livechip{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:60;background:#1f3a5f;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:inherit;font-weight:700;box-shadow:0 6px 18px rgba(16,24,40,.25);cursor:pointer}
   .bzi{cursor:pointer}.bzr{border-right:3px solid #dde3ea;padding:6px 10px;margin:6px 0;background:#fafbfc;border-radius:8px}.bzr.bad{border-right-color:var(--bad,#d92d20)}.bzr.ok{border-right-color:#12b76a}.bzt{font-size:14px;margin-top:2px}.bzfull summary{font-size:12px;color:#475467;cursor:pointer;margin-top:2px}.bzkv{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin-top:10px}.bzkv span{display:block;font-size:12px;color:#667085;font-weight:600}.bzsent{opacity:.6}
   .tcard{cursor:pointer}.tcard.tlate{border-right:4px solid var(--bad,#d92d20)}.tdet{margin-top:8px;border-top:1px dashed #dde3ea;padding-top:8px}
   .tk{font-size:14px;margin-bottom:6px}.tk span{display:block;font-size:12px;color:#667085;font-weight:600}.tact{background:#f6f8fb;border-radius:10px;padding:10px;margin-top:8px}
@@ -657,17 +658,22 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function ghCall(fn, args){
   const tries = API_READ.test(fn) ? 3 : 1;
   for (let i = 0; i < tries; i++){
-    let j = null;
+    let j = null; const t0 = Date.now();
     try {
       const r = await fetch(window.KASHRUT_API, { method:'POST', body: JSON.stringify({ fn, args }), headers:{ 'Content-Type':'text/plain;charset=utf-8' }, redirect:'follow', cache:'no-store', credentials:'omit' });
       j = await r.json();
     } catch(e){ if (i < tries - 1){ await sleep(700 * (i + 1)); continue; } break; }
+    if (j) Perf.add(fn, Date.now() - t0, j.ms, !!j.ok);
     if (j && j.ok) return j.v;
     throw new Error((j && j.err) || 'שגיאה');
   }
   throw new Error(API_READ.test(fn) ? 'אין חיבור לשרת. בדקו את החיבור לאינטרנט ונסו שוב.' : 'לא התקבל אישור מהשרת. בדקו את החיבור לאינטרנט, ורעננו את המסך לפני שליחה חוזרת, כדי לוודא שהפעולה לא נקלטה כבר.');
 }
 
+const Perf = {
+  add(fn, ms, srv, ok){ try { const L = JSON.parse(localStorage.getItem('perf') || '[]'); L.push([fn, ms, srv == null ? -1 : srv, ok ? 1 : 0, Date.now()]); localStorage.setItem('perf', JSON.stringify(L.slice(-600))); } catch(e){} },
+  list(){ try { return JSON.parse(localStorage.getItem('perf') || '[]'); } catch(e){ return []; } }
+};
 function api(fn, ...args){
   if (DEMO) return new Promise((res, rej) => setTimeout(() => {
     try { res(JSON.parse(JSON.stringify(Mock[fn](...args)))); } catch(e){ rej(e); }
@@ -705,9 +711,27 @@ const Live = {
     try {
       const v = await api('apiVer');
       if (!this.ver) this.ver = v;
-      else if (v !== this.ver && this.ok()){ await this.fn(); this.ver = v; }
+      else if (v !== this.ver && this.fn && (!this.test || this.test())){
+        this.ver = v;
+        if (this.ok() && Date.now() - this.last > 90000) await this.fn();
+        else this.chip(this.fn);
+      }
     } catch(e){}
     finally { this.busy = false; }
+  },
+  chip(fn){
+    let c = document.getElementById('liveChip');
+    if (!c){ c = document.createElement('button'); c.id = 'liveChip'; c.className = 'livechip noprint'; document.body.appendChild(c); }
+    c.textContent = '🔄 יש עדכונים – לרענון';
+    c.hidden = false;
+    c.onclick = async () => { c.hidden = true; try { await fn(); } catch(e){ toast(errMsg(e), 'bad'); } };
+  },
+  hideChip(){ const c = document.getElementById('liveChip'); if (c) c.hidden = true; },
+  async fresh(t0, test, apply){
+    if (!test()) return;
+    const a = document.activeElement, typing = a && a !== document.body && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
+    if (this.last <= t0 && !typing && !S.editing) { this.hideChip(); this.keep(apply); }
+    else this.chip(async () => this.keep(apply));
   },
   async keepA(f){
     const y = window.scrollY, op = $$('#app details').map(d => d.open);
@@ -984,16 +1008,20 @@ const Emp = {
     const hit = !$('#f') && Cache.get(this.ck());
     if (hit){ S.data = hit; try { this.render(); } catch(e){ app.innerHTML = loading(); } }
     else if (!$('#f')) app.innerHTML = loading();
+    const t0 = Date.now(), m0 = S.month;
     try {
       const d = await api('getMyMonth', S.me.name, S.me.code, S.month);
-      if (!hit || JSON.stringify(d) !== JSON.stringify(hit) || $('#f')){ S.data = d; hit ? Live.keep(() => this.render()) : this.render(); }
       Cache.put(this.ck(), d);
+      if (!hit || $('#f')) { S.data = d; this.render(); }
+      else if (JSON.stringify(d) !== JSON.stringify(hit)) Live.fresh(t0, () => !!$('#logout') && !!S.me && S.month === m0, () => { S.data = d; this.render(); });
       Live.set(() => this.refresh(), () => !!$('#logout') && !!S.me);
       if (!S.visited){ S.visited = 1; api('logVisit', S.me.name, S.me.code, devLabel()).catch(() => {}); }
       return true;
     } catch(e){
+      const msg = errMsg(e);
+      if (hit && !/שגויים|נחסמה|מכשיר|אינו פעיל|לא נמצא/.test(msg)) { toast('אין כרגע חיבור לשרת – מוצגים הנתונים האחרונים שנשמרו', 'bad', 5000); return true; }
       store.del('ot_me'); S.me = null; Cache.clear();
-      this.login(errMsg(e));
+      this.login(msg);
       return false;
     }
   },
@@ -1392,9 +1420,11 @@ const Mgr = {
       }
       const ck = 'dash_' + hashS(S.key) + '_' + S.mgrMonth, hit = !opts.focusId && Cache.get(ck);
       if (hit){ S.dash = hit; try { this.render(); } catch(e){ app.innerHTML = loading(); } }
+      const t0 = Date.now(), m0 = S.mgrMonth;
       const d = await api('getDashboard', S.key, S.mgrMonth);
-      if (!hit || JSON.stringify(d) !== JSON.stringify(hit)){ S.dash = d; hit ? Live.keep(() => this.render()) : this.render(); }
       Cache.put(ck, d);
+      if (!hit) { S.dash = d; this.render(); }
+      else if (JSON.stringify(d) !== JSON.stringify(hit)) Live.fresh(t0, () => !!$('#sPend') && S.mgrMonth === m0, () => { S.dash = d; this.render(); });
       Live.set(() => this.refresh(), () => !!$('#sPend'));
       const el = S.focus && document.getElementById('p-' + S.focus);
       if (el && !hit) el.scrollIntoView({ behavior:'smooth', block:'center' });
@@ -1506,6 +1536,7 @@ const Mgr = {
         <button class="btn" id="tskBtn">📋 משימות${d.tasks && d.tasks.open ? ` (${d.tasks.open})` : ''}</button>
         <button class="btn" id="bizBtn">🏪 עסקים ואשכולות</button>
         <button class="btn" id="absBtn">🗓 ימים ללא החתמה</button>
+        <button class="btn" id="pfBtn">⏱ מהירות</button>
         <button class="btn" id="xLinks">🔗 קישורים למש״א ולשכר</button>
         <button class="btn" id="admBtn">⚙️ ניהול: צוות, משגיחים והגדרות</button></div>
         <div class="stats">${stat('מכסת שעות כוללת', t.quota)}${stat('שעות שדווחו', t.reported)}${stat('שעות ממתינות', t.pending, 'pending')}${stat('שעות שאושרו', t.approved, 'ok')}</div>
@@ -1541,6 +1572,7 @@ const Mgr = {
     $('#tskBtn').onclick = () => Tsk.board();
     $('#bizBtn').onclick = () => Biz.board();
     $('#absBtn').onclick = () => Abs.board(shiftMonth(d.month, 0));
+    $('#pfBtn').onclick = () => PerfView.show();
     $('#xLinks').onclick = () => Ext.links();
     $('#admBtn').onclick = () => Adm.start();
     $$('[data-go]').forEach(b => b.onclick = () => {
@@ -1984,7 +2016,7 @@ const LeaveDoc = {
           <div style="width:52mm;font-size:10pt;line-height:1.55">${esc(x.mgrName)}<br>מנהל המחלקה<br>${esc(x.today || '')}</div>
         </div>
       </div>
-      <h2>התקבל במחלקת משאבי אנוש</h2>
+      <h2>התקבל אצל ${esc(x.hrTitle || 'מנהלת מחלקה בכירה')}</h2>
       <div class="lf-appr lf-hr"><div class="lf-hrrow" style="margin-top:0"><div>שם: </div><div>חתימה: </div><div>תאריך: </div></div></div>` : `
       <h2>החלטת מנהל המחלקה</h2>
       <div class="lf-appr">
@@ -1996,13 +2028,13 @@ const LeaveDoc = {
         </div>
         ${appr ? `<div class="lf-stamp">אושר ע״י המחלקה<small>${esc(mgrDate)}</small></div>` : ''}
       </div>
-      <h2>אישור מחלקת משאבי אנוש</h2>
+      <h2>אישור ${esc(x.hrTitle || 'מנהלת מחלקה בכירה')}</h2>
       <div class="lf-appr lf-hr">
         <div class="lf-chk"><span>${tick(!!x.hrOk)}מאושר</span><span>${tick(!!x.hrNo)}לא מאושר</span></div>
         <div class="lf-lines"><div>הערות: ${esc(x.hrComment || '')}</div></div>
         ${x.hrOk || x.hrNo ? `<div class="lf-sigrow" style="margin-top:2mm">
           <div class="lf-sig" style="border:0;height:18mm">${x.hrSig ? `<img src="${x.hrSig}" style="height:18mm" alt="">` : ''}</div>
-          <div style="width:52mm;font-size:10pt;line-height:1.55">${esc(x.hrName || '')}<br>מנהלת מש״א<br>${esc(String(x.hrAt || '').replace(/^(לא )?אושר\s{0,3}/, '').slice(0, 10))}</div></div>`
+          <div style="width:52mm;font-size:10pt;line-height:1.55">${esc(x.hrName || '')}<br>${esc(x.hrTitle || 'מנהלת מחלקה בכירה')}<br>${esc(String(x.hrAt || '').replace(/^(לא )?אושר\s{0,3}/, '').slice(0, 10))}</div></div>`
         : `<div class="lf-hrrow"><div>שם: </div><div>חתימה: </div><div>תאריך: </div></div>`}
       </div>`}
       ${foot(1)}</div>`;
@@ -3087,6 +3119,28 @@ const Abs = {
   }
 };
 
+const PerfView = {
+  NAMES: { getDashboard:'לוח בקרה', getMyMonth:'מסך עובד', refBoard:'שיקוף – רשימה', refGet:'שיקוף – פתיחה', refMine:'שיקוף – עובד', bizBoard:'עסקים', myCluster:'האשכול שלי', tskBoard:'משימות', tskMine:'המשימות שלי', payBoard:'מדור השכר', hrBoard:'מש״א', getMonthlyReport:'דוח חודשי', absBoard:'ימים ללא החתמה', bizCardMgr:'כרטיס עסק', apiVer:'בדיקת עדכונים', getBranding:'פתיחת האפליקציה' },
+  show(){
+    const L = Perf.list(), by = {};
+    L.forEach(r => { (by[r[0]] = by[r[0]] || []).push(r); });
+    const q = (a, p) => { if (!a.length) return 0; const b = a.slice().sort((x, y) => x - y); return b[Math.min(b.length - 1, Math.floor(p * b.length))]; };
+    const rows = Object.keys(by).map(fn => { const a = by[fn], t = a.map(r => r[1]), sv = a.map(r => r[2]).filter(x => x >= 0);
+      return { fn, n:a.length, med:q(t, .5), p90:q(t, .9), srv:q(sv, .5), err:a.filter(r => !r[3]).length }; }).sort((a, b) => b.n * b.med - a.n * a.med);
+    const sec = ms => (ms / 1000).toFixed(1);
+    const since = L.length ? new Date(L[0][4]) : null;
+    app.innerHTML = Tsk.head('⏱ מדידת מהירות', 'זמני תגובה במכשיר הזה', 'pfBack') + `
+      <section class="card"><p class="hint" style="margin-top:0">${L.length} פעולות${since ? ' מאז ' + since.toLocaleDateString('he-IL') : ''}. "בשרת" = זמן העבודה של Google; ההפרש עד "סה״כ" הוא הדרך ברשת.</p>
+      <div class="xscroll"><table class="dt"><thead><tr><th>פעולה</th><th class="n">פעמים</th><th class="n">סה״כ (חציון)</th><th class="n">90% עד</th><th class="n">בשרת</th><th class="n">שגיאות</th></tr></thead><tbody>
+      ${rows.map(r => `<tr><td>${esc(this.NAMES[r.fn] || r.fn)}</td><td class="n">${r.n}</td><td class="n"><b>${sec(r.med)} ש׳</b></td><td class="n">${sec(r.p90)} ש׳</td><td class="n">${r.srv ? sec(r.srv) + ' ש׳' : '—'}</td><td class="n">${r.err || ''}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">עדיין אין מדידות.</td></tr>'}
+      </tbody></table></div>
+      <div class="row wrap" style="gap:8px;margin-top:10px"><button class="btn small" id="pfCopy">📋 העתקה (לשלוח לי)</button><button class="btn small" id="pfClr">איפוס המדידה</button></div></section>`;
+    $('#pfBack').onclick = () => Mgr.start();
+    $('#pfClr').onclick = () => { try { localStorage.removeItem('perf'); } catch(e){} this.show(); };
+    $('#pfCopy').onclick = () => { const t = rows.map(r => [this.NAMES[r.fn] || r.fn, r.n, sec(r.med), sec(r.p90), r.srv ? sec(r.srv) : '-', r.err].join(' | ')).join('\n'); try { navigator.clipboard.writeText(t); toast('הועתק ✓', 'ok'); } catch(e){ toast('לא הצלחתי להעתיק', 'bad'); } };
+  }
+};
+
 const Tsk = {
   st: { d:null, m:null, f:{ who:'', status:'open', urg:'' }, open:{}, form:null },
   uCls: u => u === 'דחופה' ? 'bad' : u === 'גבוהה' ? 'pending' : '',
@@ -3259,7 +3313,7 @@ const Ext = {
     return `<header class="wel">${S.logo ? `<img class="wlogo" src="${esc(S.logo)}" alt="">` : ''}
       ${d.photo ? `<img class="wph" src="${esc(d.photo)}" alt="">` : `<div class="wph ini">${esc(initial(String(d.who).replace(/^(גב['׳]?|הרב)\s+/, '')))}</div>`}
       <div class="wk">${Fun.greet()} ${Fun.emo()}</div><h1>${esc(d.who)}</h1>
-      <div class="wd">${role === 'hr' ? 'מנהלת משאבי אנוש' : 'רת״ח תקציב ומינהל · מדור השכר'} · ${esc(d.dept)}</div>
+      <div class="wd">${esc(d.title || (role === 'hr' ? 'מנהלת מחלקה בכירה' : 'ראש תחום תקציב ומינהל'))} · ${esc(d.dept)}</div>
       <div class="wd">${Fun.dayName()}${hd ? ' · ' + hd : ''}</div></header>`;
   },
   fail(e, t){ app.innerHTML = this.head(t) + `<section class="card"><div class="alert bad">${esc(errMsg(e))}</div></section>`; },
@@ -3275,8 +3329,8 @@ const Ext = {
     app.innerHTML = `<header class="top"><div class="hrow"><div><h1>קישורים ייעודיים</h1><p>מש״א ומדור השכר</p></div>${logoImg('logo')}</div>
         <button class="link light" id="xBack">→ חזרה ללוח הבקרה</button></header>
       ${d.ext ? '' : '<section class="card"><div class="alert warn">שליחת המיילים החוצה כבויה כרגע. כדי שמש״א ומדור השכר יקבלו מיילים, יש לשנות בלשונית "הגדרות" את "שליחת מיילים למש"א / מדור השכר / הנה"ח" ל-<b>כן</b>. הקישורים עובדים גם בלי זה.</div></section>'}
-      ${box('מש״א', d.hrName, d.hr, d.hrEmail, 'רואה רק: בקשות חופשה שאישרת וממתינות לאישורה (עם חתימה / חותמת שלה), ודיווחי מחלה והיעדרות. בלי שעות, בלי שיקוף ובלי שירת הים.')}
-      ${box('מדור השכר', d.payName, d.pay, d.payEmail, 'רואה רק: נתוני נוכחות לשכר מעוקץ אחרי חתימת העובד וחתימתך, סוגי ההיעדרות, ש״נ, כוננות, רכב ונסיעות, וטפסי חופשה/מחלה/היעדרות. בלי שירת הים ובלי נתוני תפקוד.')}`;
+      ${box(d.hrTitle || 'מש״א', d.hrName, d.hr, d.hrEmail, 'רואה רק: בקשות חופשה שאישרת וממתינות לאישורה (עם חתימה / חותמת שלה), ודיווחי מחלה והיעדרות. בלי שעות, בלי שיקוף ובלי שירת הים.')}
+      ${box(d.payTitle || 'מדור השכר', d.payName, d.pay, d.payEmail, 'רואה רק: נתוני נוכחות לשכר מעוקץ אחרי חתימת העובד וחתימתך, סוגי ההיעדרות, ש״נ, כוננות, רכב ונסיעות, וטפסי חופשה/מחלה/היעדרות. בלי שירת הים ובלי נתוני תפקוד.')}`;
     $('#xBack').onclick = () => Mgr.start();
     $$('[data-cp]').forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.cp); toast('הקישור הועתק ✓', 'ok'); } catch(e){ toast('לסמן את הקישור ולהעתיק ידנית (Ctrl+C)'); } });
   },
