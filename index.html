@@ -660,18 +660,32 @@ async function ghCall(fn, args){
   for (let i = 0; i < tries; i++){
     let j = null; const t0 = Date.now();
     try {
-      const r = await fetch(window.KASHRUT_API, { method:'POST', body: JSON.stringify({ fn, args }), headers:{ 'Content-Type':'text/plain;charset=utf-8' }, redirect:'follow', cache:'no-store', credentials:'omit' });
-      j = await r.json();
+      const r = await fetch(window.KASHRUT_API, { method:'POST', body: JSON.stringify({ fn, args, ph: Img.known() }), headers:{ 'Content-Type':'text/plain;charset=utf-8' }, redirect:'follow', cache:'no-store', credentials:'omit' });
+      const txt = await r.text(); j = JSON.parse(txt); j.kb = Math.round(txt.length / 1024);
     } catch(e){ if (i < tries - 1){ await sleep(700 * (i + 1)); continue; } break; }
-    if (j) Perf.add(fn, Date.now() - t0, j.ms, !!j.ok);
-    if (j && j.ok) return j.v;
+    if (j) Perf.add(fn, Date.now() - t0, j.ms, !!j.ok, j.kb);
+    if (j && j.ok){ if (j.img) Img.save(j.img); return Img.fill(j.v); }
     throw new Error((j && j.err) || 'שגיאה');
   }
   throw new Error(API_READ.test(fn) ? 'אין חיבור לשרת. בדקו את החיבור לאינטרנט ונסו שוב.' : 'לא התקבל אישור מהשרת. בדקו את החיבור לאינטרנט, ורעננו את המסך לפני שליחה חוזרת, כדי לוודא שהפעולה לא נקלטה כבר.');
 }
 
+const Img = {
+  mem: {},
+  known(){ try { return Object.keys(localStorage).filter(k => k.indexOf('ph_') === 0).map(k => k.slice(3)); } catch(e){ return Object.keys(this.mem); } },
+  save(o){ Object.keys(o).forEach(h => { this.mem[h] = o[h]; try { localStorage.setItem('ph_' + h, o[h]); } catch(e){ Cache.clear(); try { localStorage.setItem('ph_' + h, o[h]); } catch(e2){} } }); },
+  get(h){ if (this.mem[h]) return this.mem[h]; try { const v = localStorage.getItem('ph_' + h); if (v) this.mem[h] = v; return v || ''; } catch(e){ return ''; } },
+  fill(v, d){
+    d = d || 0;
+    if (v == null || d > 12) return v;
+    if (typeof v === 'string') return v.length === 19 && /^ph:[A-Za-z0-9_-]{16}$/.test(v) ? this.get(v.slice(3)) : v;
+    if (Array.isArray(v)){ for (let i = 0; i < v.length; i++) v[i] = this.fill(v[i], d + 1); return v; }
+    if (typeof v === 'object'){ for (const k in v) v[k] = this.fill(v[k], d + 1); }
+    return v;
+  }
+};
 const Perf = {
-  add(fn, ms, srv, ok){ try { const L = JSON.parse(localStorage.getItem('perf') || '[]'); L.push([fn, ms, srv == null ? -1 : srv, ok ? 1 : 0, Date.now()]); localStorage.setItem('perf', JSON.stringify(L.slice(-600))); } catch(e){} },
+  add(fn, ms, srv, ok, kb){ try { const L = JSON.parse(localStorage.getItem('perf') || '[]'); L.push([fn, ms, srv == null ? -1 : srv, ok ? 1 : 0, Date.now(), kb || 0]); localStorage.setItem('perf', JSON.stringify(L.slice(-600))); } catch(e){} },
   list(){ try { return JSON.parse(localStorage.getItem('perf') || '[]'); } catch(e){ return []; } }
 };
 function api(fn, ...args){
@@ -691,11 +705,11 @@ const Cache = {
 };
 
 const Live = {
-  fn:null, test:null, ver:'', last:Date.now(), busy:false, on:false,
+  fn:null, test:null, ver:'', last:Date.now(), act:0, busy:false, on:false,
   set(fn, test){ this.fn = fn; this.test = test; this.start(); },
   start(){
     if (this.on || DEMO) return; this.on = true;
-    ['click','keydown','touchstart','scroll','mousemove'].forEach(ev => window.addEventListener(ev, () => { this.last = Date.now(); }, { passive:true }));
+    ['click','keydown','touchstart','scroll','mousemove'].forEach(ev => window.addEventListener(ev, () => { this.last = Date.now(); if (ev !== 'mousemove') this.act = Date.now(); }, { passive:true }));
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible'){ this.last = Date.now(); this.tick(); } });
     setInterval(() => this.tick(), 30000);
     this.tick();
@@ -730,7 +744,7 @@ const Live = {
   async fresh(t0, test, apply){
     if (!test()) return;
     const a = document.activeElement, typing = a && a !== document.body && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
-    if (this.last <= t0 && !typing && !S.editing) { this.hideChip(); this.keep(apply); }
+    if (this.act <= t0 && !typing && !S.editing) { this.hideChip(); this.keep(apply); }
     else this.chip(async () => this.keep(apply));
   },
   async keepA(f){
@@ -1422,6 +1436,8 @@ const Mgr = {
       if (hit){ S.dash = hit; try { this.render(); } catch(e){ app.innerHTML = loading(); } }
       const t0 = Date.now(), m0 = S.mgrMonth;
       const d = await api('getDashboard', S.key, S.mgrMonth);
+      if (d && d._t){ Object.keys(d._t).forEach(k => Perf.add('dash.' + k, d._t[k], d._t[k], 1)); delete d._t; }
+      if (hit) delete hit._t;
       Cache.put(ck, d);
       if (!hit) { S.dash = d; this.render(); }
       else if (JSON.stringify(d) !== JSON.stringify(hit)) Live.fresh(t0, () => !!$('#sPend') && S.mgrMonth === m0, () => { S.dash = d; this.render(); });
@@ -3120,24 +3136,24 @@ const Abs = {
 };
 
 const PerfView = {
-  NAMES: { getDashboard:'לוח בקרה', getMyMonth:'מסך עובד', refBoard:'שיקוף – רשימה', refGet:'שיקוף – פתיחה', refMine:'שיקוף – עובד', bizBoard:'עסקים', myCluster:'האשכול שלי', tskBoard:'משימות', tskMine:'המשימות שלי', payBoard:'מדור השכר', hrBoard:'מש״א', getMonthlyReport:'דוח חודשי', absBoard:'ימים ללא החתמה', bizCardMgr:'כרטיס עסק', apiVer:'בדיקת עדכונים', getBranding:'פתיחת האפליקציה' },
+  NAMES: { getDashboard:'לוח בקרה', getMyMonth:'מסך עובד', refBoard:'שיקוף – רשימה', refGet:'שיקוף – פתיחה', refMine:'שיקוף – עובד', bizBoard:'עסקים', myCluster:'האשכול שלי', tskBoard:'משימות', tskMine:'המשימות שלי', payBoard:'מדור השכר', hrBoard:'מש״א', getMonthlyReport:'דוח חודשי', absBoard:'ימים ללא החתמה', bizCardMgr:'כרטיס עסק', apiVer:'בדיקת עדכונים', getBranding:'פתיחת האפליקציה', 'dash.data':'לוח – קריאת נתונים', 'dash.img':'לוח – תמונות', 'dash.rows':'לוח – עובדים', 'dash.requests':'לוח – בקשות', 'dash.home':'לוח – פתיח', 'dash.tasks':'לוח – משימות', 'dash.cv':'לוח – חופשה מרוכזת' },
   show(){
     const L = Perf.list(), by = {};
     L.forEach(r => { (by[r[0]] = by[r[0]] || []).push(r); });
     const q = (a, p) => { if (!a.length) return 0; const b = a.slice().sort((x, y) => x - y); return b[Math.min(b.length - 1, Math.floor(p * b.length))]; };
     const rows = Object.keys(by).map(fn => { const a = by[fn], t = a.map(r => r[1]), sv = a.map(r => r[2]).filter(x => x >= 0);
-      return { fn, n:a.length, med:q(t, .5), p90:q(t, .9), srv:q(sv, .5), err:a.filter(r => !r[3]).length }; }).sort((a, b) => b.n * b.med - a.n * a.med);
+      return { fn, n:a.length, med:q(t, .5), p90:q(t, .9), srv:q(sv, .5), kb:q(a.map(r => r[5] || 0), .5), err:a.filter(r => !r[3]).length }; }).sort((a, b) => b.n * b.med - a.n * a.med);
     const sec = ms => (ms / 1000).toFixed(1);
     const since = L.length ? new Date(L[0][4]) : null;
     app.innerHTML = Tsk.head('⏱ מדידת מהירות', 'זמני תגובה במכשיר הזה', 'pfBack') + `
       <section class="card"><p class="hint" style="margin-top:0">${L.length} פעולות${since ? ' מאז ' + since.toLocaleDateString('he-IL') : ''}. "בשרת" = זמן העבודה של Google; ההפרש עד "סה״כ" הוא הדרך ברשת.</p>
-      <div class="xscroll"><table class="dt"><thead><tr><th>פעולה</th><th class="n">פעמים</th><th class="n">סה״כ (חציון)</th><th class="n">90% עד</th><th class="n">בשרת</th><th class="n">שגיאות</th></tr></thead><tbody>
-      ${rows.map(r => `<tr><td>${esc(this.NAMES[r.fn] || r.fn)}</td><td class="n">${r.n}</td><td class="n"><b>${sec(r.med)} ש׳</b></td><td class="n">${sec(r.p90)} ש׳</td><td class="n">${r.srv ? sec(r.srv) + ' ש׳' : '—'}</td><td class="n">${r.err || ''}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">עדיין אין מדידות.</td></tr>'}
+      <div class="xscroll"><table class="dt"><thead><tr><th>פעולה</th><th class="n">פעמים</th><th class="n">סה״כ (חציון)</th><th class="n">90% עד</th><th class="n">בשרת</th><th class="n">גודל</th><th class="n">שגיאות</th></tr></thead><tbody>
+      ${rows.map(r => `<tr><td>${esc(this.NAMES[r.fn] || r.fn)}</td><td class="n">${r.n}</td><td class="n"><b>${sec(r.med)} ש׳</b></td><td class="n">${sec(r.p90)} ש׳</td><td class="n">${r.srv ? sec(r.srv) + ' ש׳' : '—'}</td><td class="n">${r.kb ? r.kb + ' KB' : '—'}</td><td class="n">${r.err || ''}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">עדיין אין מדידות.</td></tr>'}
       </tbody></table></div>
       <div class="row wrap" style="gap:8px;margin-top:10px"><button class="btn small" id="pfCopy">📋 העתקה (לשלוח לי)</button><button class="btn small" id="pfClr">איפוס המדידה</button></div></section>`;
     $('#pfBack').onclick = () => Mgr.start();
     $('#pfClr').onclick = () => { try { localStorage.removeItem('perf'); } catch(e){} this.show(); };
-    $('#pfCopy').onclick = () => { const t = rows.map(r => [this.NAMES[r.fn] || r.fn, r.n, sec(r.med), sec(r.p90), r.srv ? sec(r.srv) : '-', r.err].join(' | ')).join('\n'); try { navigator.clipboard.writeText(t); toast('הועתק ✓', 'ok'); } catch(e){ toast('לא הצלחתי להעתיק', 'bad'); } };
+    $('#pfCopy').onclick = () => { const t = rows.map(r => [this.NAMES[r.fn] || r.fn, r.n, sec(r.med), sec(r.p90), r.srv ? sec(r.srv) : '-', r.kb + 'KB', r.err].join(' | ')).join('\n'); try { navigator.clipboard.writeText(t); toast('הועתק ✓', 'ok'); } catch(e){ toast('לא הצלחתי להעתיק', 'bad'); } };
   }
 };
 
