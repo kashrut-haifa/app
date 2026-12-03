@@ -304,6 +304,7 @@
   .tlb .att{background:#cfd8e3;border-radius:3px}.tlb .v{background:#067647;top:2px;bottom:2px}.tlb .vo{background:#e0a100;top:2px;bottom:2px}
   .tlabs{position:absolute;inset:0;background:#eef2f6;border:1px dashed #b6c0cc;border-radius:3px;font-size:11px;color:#475467;display:flex;align-items:center;justify-content:center}
   .tlabs.miss{background:#fef3f2;border-color:#fda29b;color:var(--bad)}
+  .tlabs.lv{background:#eef4fb;border:1px solid #c7d7ea;color:#1f3a5f}
   .tci,.tco{position:absolute;top:-1px;font-size:9.5px;color:#667085;line-height:14px}
   .tci{transform:translateX(100%);padding-right:3px}.tco{padding-left:3px}
   .tln{width:30px;text-align:center;font-size:12px;font-weight:700;flex:none}
@@ -449,6 +450,7 @@
   #printArea .tb{flex:1;position:relative;height:3.6mm;background:repeating-linear-gradient(90deg,#f4f6f9 0,#f4f6f9 calc(10% - .2mm),#e3e7ed calc(10% - .2mm),#e3e7ed 10%)}
   #printArea .tb i{position:absolute;top:0;bottom:0;display:block}
   #printArea .tb .att{background:#cfd8e3;border-radius:.8mm}#printArea .tb .v{background:#067647;top:.5mm;bottom:.5mm}#printArea .tb .vo{background:#e0a100;top:.5mm;bottom:.5mm}
+  #printArea .tb .abs.lv{background:#eef4fb;border:.3mm solid #c7d7ea;color:#1f3a5f}
   #printArea .tb .abs{position:absolute;inset:0;background:#eef2f6;border:.3mm dashed #b6c0cc;font-size:7.5pt;color:#4b5b70;display:flex;align-items:center;justify-content:center;border-radius:.8mm}
   #printArea .tb .ci,#printArea .tb .co{position:absolute;top:-.2mm;font-size:6.3pt;color:#6b7788;line-height:3.6mm}
   #printArea .tb .ci{transform:translateX(100%);padding-right:.6mm}#printArea .tb .co{padding-left:.6mm}
@@ -2333,7 +2335,7 @@ const Ref = {
     const ticks = []; for (let h = lo / 60; h <= hi / 60; h += (hi - lo > 720 ? 2 : 1)) ticks.push(`<span style="right:${X(h * 60)}%">${pad(h)}:00</span>`);
     const rows = r.days.map(d => {
       const lab = `${dmy(d.date)} ${dowS(d.dow)}`;
-      if (d.type && d.type !== 'רגיל') return `<div class="tlr"><div class="tll">${lab}</div><div class="tlb"><div class="tlabs">${esc(d.type)}</div></div><div class="tln">—</div></div>`;
+      if (d.type && d.type !== 'רגיל') return `<div class="tlr"><div class="tll">${lab}</div><div class="tlb"><div class="tlabs${d.lv ? ' lv' : ''}">${esc(d.type)}</div></div><div class="tln">—</div></div>`;
       const a = toMin(d.in), b = toMin(d.out);
       if (a == null) return `<div class="tlr"><div class="tll">${lab}</div><div class="tlb"><div class="tlabs miss">אין החתמה</div></div><div class="tln">—</div></div>`;
       const vs = d.visits.map(v => `<i class="${v[2] ? 'v' : 'vo'}" style="right:${X(v[0])}%;width:${Math.max(X(v[1]) - X(v[0]), 0.4).toFixed(2)}%"></i>`).join('');
@@ -2353,7 +2355,7 @@ const Ref = {
     const abs = Object.keys(A.absences || {}).map(x => `${esc(x)} ×${A.absences[x]}`).join(' · ');
     let h = `<section class="card"><div class="row between wrap"><div class="row" style="gap:12px">${avatar(f.photo, r.name)}<div><h2 style="margin:0">${esc(r.name)}</h2><div class="muted small">${esc(r.title)}${r.schedule ? ' · ' + esc(r.schedule) : ''}${r.standby ? ' · כוננות ' + r.standby + ' ש׳' : ''}${r.car ? ' · רכב ' + esc(r.car) : ''}</div></div></div>${stPill(f.status)}</div></section>`;
     h += `<section class="card"><h2>נוכחות ושעות נוספות</h2>
-      ${A.has ? `<div class="stats">${k(A.worked + ' / ' + A.required, 'ימי עבודה בפועל / בחודש')}${k(fmtH(A.workHours), 'שעות עבודה')}${k(A.absDays, 'ימי היעדרות')}${k(fmtH(O.done) + ' / ' + fmtH(O.quota), 'שעות נוספות / מכסה' + (O.mgrOk && O.over ? ' · באישור המנהל' : ''), O.over && O.mgrNo ? 'bad' : O.over && !O.mgrOk ? 'pending' : 'ok')}</div>
+      ${A.has ? `<div class="stats">${k(A.worked + ' / ' + A.required, 'ימי עבודה בפועל / בחודש')}${k(fmtH(A.workHours), 'שעות עבודה')}${k(A.absDays, 'ימי חופשה / מחלה / היעדרות')}${k(fmtH(O.done) + ' / ' + fmtH(O.quota), 'שעות נוספות / מכסה' + (O.mgrOk && O.over ? ' · באישור המנהל' : ''), O.over && O.mgrNo ? 'bad' : O.over && !O.mgrOk ? 'pending' : 'ok')}</div>
       <div class="hint">${abs ? 'היעדרויות: ' + abs + ' · ' : ''}${A.otDays ? `השעות הנוספות הצטברו ב-${A.otDays} ימים (${A.otMin}–${A.otMax} דק׳ ביום) · ` : ''}${A.deficit <= -1 ? `💡 חסרו ${fmtH(Math.abs(A.deficit))} ש׳ להשלמת התקן` : 'שעות התקן הושלמו ✓'}${O.over ? (O.mgrOk ? ` · ${fmtH(O.over)} ש׳ מעבר למכסה – <b>באישור מנהל המחלקה</b>` : O.mgrNo ? ` · ${fmtH(O.over)} ש׳ מעבר למכסה – <b>לא אושרו</b>` : ` · ${fmtH(O.over)} ש׳ מעבר למכסה – <b>ממתין להחלטת מנהל המחלקה</b>`) : ''}</div>
       ${edit && O.over ? `<div class="otdec ${O.mgrOk || O.mgrNo ? '' : 'need'}"><b>⚖️ ${fmtH(O.over)} ש׳ מעבר למכסה – ההחלטה שלך${O.mgrOk || O.mgrNo ? '' : ' (נדרשת לפני השליחה)'}</b>
         <div class="row wrap" style="gap:8px;margin-top:6px"><button class="btn small ${O.mgrOk ? 'ok' : ''}" data-otd="yes">${O.mgrOk ? '✓ ' : ''}מאשר</button><button class="btn small ${O.mgrNo ? 'bad' : ''}" data-otd="no">${O.mgrNo ? '✓ ' : ''}לא מאשר</button>${O.mgrOk || O.mgrNo ? '<button class="link small" data-otd="">ביטול ההחלטה</button>' : ''}</div></div>` : ''}`
@@ -2527,7 +2529,7 @@ const Ref = {
     const rowH = Math.min(5.4, Math.max(3.3, (F ? 94 : 140) / Math.max(1, r.days.length)));
     const tl = r.days.map(d => {
       const lab = `${dmy(d.date)} ${dowS(d.dow)}`;
-      if (d.type && d.type !== 'רגיל') return `<div class="tr" style="height:${rowH}mm"><div class="tl">${lab}</div><div class="tb"><div class="abs">${esc(d.type)}</div></div><div class="tv">—</div></div>`;
+      if (d.type && d.type !== 'רגיל') return `<div class="tr" style="height:${rowH}mm"><div class="tl">${lab}</div><div class="tb"><div class="abs${d.lv ? ' lv' : ''}">${esc(d.type)}</div></div><div class="tv">—</div></div>`;
       const a = toMin(d.in), b = toMin(d.out);
       if (a == null) return `<div class="tr" style="height:${rowH}mm"><div class="tl">${lab}</div><div class="tb"><div class="abs">אין החתמה</div></div><div class="tv">—</div></div>`;
       const vs = d.visits.map(v => `<i class="${v[2] ? 'v' : 'vo'}" style="right:${X(v[0])}%;width:${Math.max(X(v[1]) - X(v[0]), 0.35).toFixed(2)}%"></i>`).join('');
@@ -2542,7 +2544,7 @@ const Ref = {
       <div class="who"><div class="av">${esc(initial(r.name))}</div><div><b>${esc(r.name)}</b><div class="m">${esc(r.title)}${r.schedule ? ' · ' + esc(r.schedule) : ''}${F && F.assigned ? ' · ' + F.assigned + ' עסקים בפיקוח' : ''}${r.standby ? ' · כוננות ' + r.standby + ' ש׳' : ''}${r.car ? ' · רכב ' + esc(r.car) : ''}</div></div>
         <div class="st"><span class="flag ${A.has ? 'g' : 'y'}">${A.has ? '✓ עוקץ' : 'אין נתוני עוקץ'}</span>${F ? '<span class="flag g">✓ שירת הים</span>' : ''}<span class="flag y">לקראת השיחה</span></div></div>
       <h2>נוכחות ושעות נוספות</h2>
-      <div class="k">${k(A.worked + ' / ' + A.required, 'ימי עבודה בפועל<br>מתוך ימי העבודה בחודש')}${k(fmtH(A.workHours), 'שעות עבודה<br>' + fmtH(A.regular) + ' רגילות + ' + fmtH(A.ot125 + A.ot150) + ' נוספות')}${k(A.absDays, 'ימי היעדרות<br>' + (abs || 'אין'))}${k(fmtH(O.done) + ' / ' + fmtH(O.quota), 'שעות נוספות / מכסה<br>' + (O.over ? fmtH(O.over) + ' מעבר למכסה' : 'בתוך המכסה ✓'), O.over ? 'bd' : 'ok')}</div>
+      <div class="k">${k(A.worked + ' / ' + A.required, 'ימי עבודה בפועל<br>מתוך ימי העבודה בחודש')}${k(fmtH(A.workHours), 'שעות עבודה<br>' + fmtH(A.regular) + ' רגילות + ' + fmtH(A.ot125 + A.ot150) + ' נוספות')}${k(A.absDays, 'ימי חופשה / מחלה / היעדרות<br>' + (abs || 'אין'))}${k(fmtH(O.done) + ' / ' + fmtH(O.quota), 'שעות נוספות / מכסה<br>' + (O.over ? fmtH(O.over) + ' מעבר למכסה' : 'בתוך המכסה ✓'), O.over ? 'bd' : 'ok')}</div>
       <div class="note">${A.otDays ? `השעות הנוספות הצטברו ב-${A.otDays} ימים (${A.otMin}–${A.otMax} דק׳ ביום). ` : ''}${A.deficit <= -1 ? `חסרו ${fmtH(Math.abs(A.deficit))} ש׳ להשלמת התקן החודשי.` : 'שעות התקן הושלמו ✓'}${O.over && O.mgrOk ? ' · השעות מעבר למכסה – באישור מנהל המחלקה.' : ''}</div>
       ${F && F.cluster ? `<h2>פעילות בשטח <small>שירת הים – לפי אשכול</small></h2>
       <div class="k">${k(esc(F.cluster), 'האשכול')}${k(F.assigned || '—', 'עסקים באשכול')}${k(A.worked, 'משמרות בחודש')}${k(fmtH(F.hours), 'שעות באשכול')}</div>
