@@ -1588,6 +1588,7 @@ const Mgr = {
         <button class="btn" id="refBtn">🪞 שיקוף אישי חודשי</button>
         <button class="btn" id="tskBtn">📋 משימות${d.tasks && d.tasks.open ? ` (${d.tasks.open})` : ''}</button>
         <button class="btn" id="bizBtn">🏪 עסקים ואשכולות</button>
+        <button class="btn" id="waBtn">📲 הודעות בוואטסאפ</button>
         <button class="btn" id="absBtn">🗓 ימים ללא החתמה</button>
         <button class="btn" id="pfBtn">⏱ מהירות</button>
         <button class="btn" id="xLinks">🔗 קישורים למש״א ולשכר</button>
@@ -1624,6 +1625,7 @@ const Mgr = {
     $('#refBtn').onclick = () => Ref.board();
     $('#tskBtn').onclick = () => Tsk.board();
     $('#bizBtn').onclick = () => Biz.board();
+    $('#waBtn').onclick = () => Wa.open('', () => Mgr.start());
     $('#absBtn').onclick = () => Abs.board(shiftMonth(d.month, 0));
     $('#pfBtn').onclick = () => PerfView.show();
     $('#xLinks').onclick = () => Ext.links();
@@ -2946,6 +2948,70 @@ const FCL = { good:['💚','ממצא חיובי','ok'], defect:['⚠️','ליק
 const fndHtml = (r, mgr) => !r.f || !r.f.length ? '' : `<div class="fnd">${r.f.map((y, i) => { const k = FCL[y.c] || FCL.routine; return `<div class="fi ${k[2]}"><span class="fk">${k[0]} ${k[1]}</span><span>${y.t ? `<b>${esc(y.t)}:</b> ` : ''}${esc(y.d)}${y.a ? ` <span class="fa">← ${esc(y.a)}</span>` : ''}</span>${mgr && ['defect','req','unclear'].indexOf(y.c) >= 0 ? `<button class="link small" data-f2t="${esc(r.id)}|${i}">📋 למשימה</button>` : ''}${mgr ? `<select class="small" data-fx="${esc(r.id)}|${i}" title="שינוי סיווג">${Object.keys(FCL).map(c => `<option value="${c}" ${c === y.c ? 'selected' : ''}>${FCL[c][1]}</option>`).join('')}<option value="del">✕ הסרת הממצא</option></select>` : ''}</div>`; }).join('')}</div>`;
 const RPC = { good:['💚','ממצא טוב','ok'], defect:['⚠️','ליקוי','bad'], fixed:['✅','תוקן','ok'], info:['📝','דיווח',''], empty:['·','ללא טקסט',''] };
 const waUrl = (n, t) => 'https:' + '/' + '/wa.me/' + n + (t != null ? '?text=' + encodeURIComponent(t) : '');
+const Wa = {
+  G: { biz:['🏪','בעלי עסקים'], msg:['🧑‍🍳','משגיחים'], staff:['👥','מפקחים וצוות'] },
+  st: { g:'biz', meta:null, f:{ doms:[], insp:'', area:'' }, text:{}, list:null, sent:{}, back:null },
+  sig(){ return (S.dash && S.dash.mgrName) || 'מנהל מחלקת הכשרות'; },
+  def(g){
+    if (g === 'biz') return 'לכבוד {שם}, בעל העסק {עסק} ברחוב {כתובת},\nשלום רב,\n\n\nבברכה,\nמחלקת הכשרות – המועצה הדתית חיפה';
+    return 'שלום {שם},\n\n\nבברכה,\n' + this.sig() + '\nמחלקת הכשרות – המועצה הדתית חיפה';
+  },
+  async open(g, back){
+    if (g) this.st.g = g;
+    this.st.back = back || this.st.back || (() => Mgr.start());
+    if (!this.st.meta){ app.innerHTML = loading(); try { this.st.meta = await api('waMeta', S.key); } catch(e){ toast(errMsg(e), 'bad', 6000); return this.st.back(); } }
+    this.render();
+  },
+  render(){
+    const M = this.st.meta, g = this.st.g, F = this.st.f, T = this.st.text;
+    if (T[g] == null) T[g] = this.def(g);
+    const tabs = Object.keys(this.G).map(k => `<button class="btn small ${k === g ? 'primary' : ''}" data-wg="${k}">${this.G[k][0]} ${this.G[k][1]} <span class="muted small">(${M.n[k]})</span></button>`).join('');
+    const sel = (id, all, L, v) => `<select id="${id}"><option value="">${all}</option>${L.map(x => `<option ${v === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
+    const filt = g === 'biz' ? `<div class="lbl2">איזה עסקים? (בלי סימון – כולם)</div>
+        <div class="tpick">${M.domains.map(x => `<label class="check"><input type="checkbox" data-md="${esc(x)}" ${F.doms.indexOf(x) >= 0 ? 'checked' : ''}> ${esc(x)}</label>`).join('')}</div>
+        <div class="row wrap" style="gap:8px">${sel('waI', 'כל המפקחים', M.insp, F.insp)}${sel('waA', 'כל האזורים', M.areas, F.area)}</div>`
+      : g === 'msg' ? `<div class="row wrap" style="gap:8px">${sel('waI', 'המשגיחים של כל המפקחים', M.insp, F.insp)}</div>` : '';
+    const ph = g === 'biz' ? '{שם} – השם הפרטי של בעל העסק · {עסק} – שם העסק · {כתובת} – הכתובת.'
+      : g === 'msg' ? '{שם} – השם לפנייה של המשגיח · {עסק} – העסקים שלו · {מפקח} – המפקח האחראי.' : '{שם} – השם הפרטי.';
+    app.innerHTML = Tsk.head('📲 הודעות בוואטסאפ', 'הודעה אישית לכל אחד – נשלחת מהוואטסאפ שלך, בלחיצה שלך', 'waBack') + `
+      <section class="card"><div class="row wrap" style="gap:6px;margin-bottom:10px">${tabs}</div>${filt}
+        <label style="margin-top:10px">נוסח ההודעה<textarea id="waT" rows="7">${esc(T[g])}</textarea></label>
+        <p class="hint">${ph}</p>
+        <button class="btn primary wide" id="waGo">הכנת רשימת השליחה</button>
+        <p class="hint">🔒 שום דבר לא נשלח מהמערכת. כל לחיצה פותחת את הוואטסאפ שלך עם ההודעה מוכנה, ואתה מחליט אם לשלוח. התשובות מגיעות אליך לוואטסאפ, כרגיל.</p></section><div id="waL"></div>`;
+    $('#waBack').onclick = () => this.st.back();
+    $$('[data-wg]').forEach(b => b.onclick = () => { this.read(); if (this.st.g !== b.dataset.wg){ this.st.g = b.dataset.wg; this.st.list = null; this.st.f.insp = ''; } this.render(); });
+    $('#waGo').onclick = async e => { this.read(); busy(e.target, true);
+      try { this.st.list = await api('waList', S.key, { g, domains:F.doms, insp:F.insp, area:F.area }); this.st.sent = {}; this.list(); } catch(err){ toast(errMsg(err), 'bad', 6000); }
+      busy(e.target, false); };
+    if (this.st.list) this.list();
+  },
+  read(){
+    const F = this.st.f, t = $('#waT');
+    if (t) this.st.text[this.st.g] = t.value;
+    if ($('[data-md]')) F.doms = $$('[data-md]').filter(x => x.checked).map(x => x.dataset.md);
+    if ($('#waI')) F.insp = $('#waI').value;
+    if ($('#waA')) F.area = $('#waA').value;
+  },
+  fill(r){
+    const g = this.st.g, t = this.st.text[g] || '';
+    if (g === 'biz') return Biz.fill(t, r);
+    return t.replace(/\{שם\}/g, r.call || r.name).replace(/\{עסק\}/g, r.biz || '').replace(/\{מפקח\}/g, r.insp || '').replace(/\{כתובת\}/g, '');
+  },
+  list(){
+    const L = this.st.list, ok = L.filter(r => r.wa), sent = this.st.sent, n = ok.filter(r => sent[r.name]).length;
+    $('#waL').innerHTML = `<section class="card"><div class="row between wrap"><h2 style="margin:0">רשימת השליחה</h2><span class="muted">${n} מתוך ${ok.length} נשלחו${L.length > ok.length ? ` · ${L.length - ok.length} בלי מספר` : ''}</span></div>
+      <p class="hint">לוחצים "שליחה" – נפתח וואטסאפ עם ההודעה האישית, לוחצים שם "שליחה" וחוזרים לכאן לבא בתור. מומלץ לשלוח בקצב רגיל, לא עשרות הודעות ברצף, כדי שוואטסאפ לא יחשוד בספאם.</p>
+      ${ok.length ? `<button class="btn primary wide" id="waNext" style="margin-bottom:8px">📲 שליחה לבא בתור${n < ok.length ? ` (${n + 1}/${ok.length})` : ''}</button>` : ''}
+      ${L.map((r, i) => `<div class="item ${sent[r.name] ? 'bzsent' : ''}"><div class="row between wrap" style="gap:6px"><b>${esc(r.name)}</b>${r.wa ? `<button class="btn small ${sent[r.name] ? '' : 'primary'}" data-ws="${i}">${sent[r.name] ? '✓ נשלח · שוב' : r.sms ? '✉️ SMS' : '📲 שליחה'}</button>` : '<span class="badge">אין מספר</span>'}</div>
+        ${r.sub || r.noCall ? `<div class="muted small">${esc(r.sub || '')}${r.noCall ? ' · <b class="bd">אין שם לפנייה</b>' : ''}</div>` : ''}
+        ${i < 3 ? `<div class="bzt" style="white-space:pre-wrap;margin-top:4px">${esc(this.fill(r))}</div>` : ''}</div>`).join('') || '<p class="empty">אין נמענים בסינון הזה.</p>'}
+      ${L.length > ok.length ? `<p class="hint">חסר מספר? ${this.st.g === 'biz' ? 'מוסיפים בכרטיס העסק או במאגר העסקים.' : this.st.g === 'msg' ? 'מוסיפים ב"⚙️ ניהול" ← "🧑‍🍳 משגיחים".' : 'מוסיפים ב"⚙️ ניהול" ← "👥 צוות", בשדה הטלפון הנייד.'}</p>` : ''}</section>`;
+    const send = r => { Fun.send({ phone: r.wa, sms: r.sms }, this.fill(r)); sent[r.name] = 1; this.list(); };
+    $$('[data-ws]').forEach(b => b.onclick = () => send(L[+b.dataset.ws]));
+    if ($('#waNext')) $('#waNext').onclick = () => { const r = ok.find(x => !sent[x.name]); if (r) send(r); else toast('נשלח לכולם ✓', 'ok'); };
+  }
+};
 const Biz = {
   st: { d:null, f:{ q:'', dom:'', insp:'', stat:'', area:'' }, m:null, mq:'', sent:{}, msg:null },
   badge(s){ return `<span class="badge ${BZC[s] || ''}">${esc(s)}</span>`; },
@@ -3027,7 +3093,7 @@ const Biz = {
         <select id="bzS"><option value="">כל המצבים</option>${d.kstat.map(x => `<option ${F.stat === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div>
         <div class="muted small" style="margin:8px 0">${L.length} עסקים</div><div id="bzL">${L.slice(0, 200).map(b => this.line(b, true)).join('') || '<p class="empty">לא נמצאו עסקים.</p>'}</div>${L.length > 200 ? '<p class="hint">מוצגים 200 הראשונים – אפשר לצמצם בחיפוש.</p>' : ''}</section>`;
     $('#bzBack').onclick = () => Mgr.start();
-    $('#bzMsg').onclick = () => this.msg();
+    $('#bzMsg').onclick = () => Wa.open('biz', () => this.renderBoard());
     this.aiBox();
     $('#bzImp').onchange = async e => { const f = e.target.files[0]; if (!f) return; $('#bzImpR').innerHTML = '<div class="alert warn">קולט…</div>';
       try { const r = await api('bizImport', S.key, { name:f.name, b64:(await readDataUrl(f)).split(',')[1] }); toast(`נקלטו ${r.count} עסקים ✓`, 'ok'); if (r.unknownInsp.length) toast('מפקחים שלא זוהו: ' + r.unknownInsp.join(', '), 'bad', 8000); this.board(); }
