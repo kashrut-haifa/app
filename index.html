@@ -1583,6 +1583,7 @@ const Mgr = {
 
     app.innerHTML = `
       ${this.home(d)}
+      <div id="oldOpen"></div>
       <section class="card"><div class="row between wrap"><h2>סיכום החודש</h2>${monthNav(d.month)}</div>
         <div class="mtools"><button class="btn primary" id="sumBtn">📊 הדוח החודשי המרוכז – ${monthName(d.month)}</button>
         <button class="btn" id="refBtn">🪞 שיקוף אישי חודשי</button>
@@ -1626,6 +1627,7 @@ const Mgr = {
     $('#tskBtn').onclick = () => Tsk.board();
     $('#bizBtn').onclick = () => Biz.board();
     $('#waBtn').onclick = () => Wa.open('', () => Mgr.start());
+    Old.load();
     $('#absBtn').onclick = () => Abs.board(shiftMonth(d.month, 0));
     $('#pfBtn').onclick = () => PerfView.show();
     $('#xLinks').onclick = () => Ext.links();
@@ -2513,6 +2515,7 @@ const Ref = {
     const byD = (x, y) => String(x.date || '').localeCompare(String(y.date || ''));
     const abs = fl.filter(x => x.kind === 'abs').sort(byD), miss = fl.filter(x => x.kind === 'miss').sort(byD), q = fl.filter(x => (x.kind || 'q') === 'q');
     const bonus = fl.filter(x => x.kind === 'bonus'), info = fl.filter(x => x.kind === 'info');
+    const rpt = fl.filter(x => x.kind === 'rpt'), rNew = rpt.filter(x => !x.prev), rOld = rpt.filter(x => x.prev);
     const ans = x => {
       const a = D[x.k] || {};
       if (x.auto) return `<span class="rpill ok">${esc(x.auto)}</span>`;
@@ -2525,7 +2528,7 @@ const Ref = {
             <label class="link small" style="cursor:pointer">+ צירוף אישור<input type="file" hidden accept="image/${'*'},application/pdf" data-afile="${esc(x.k)}"></label></div>` : ''}</div>`;
       }
       if (!emp) return a.t ? esc(a.t) : '<span class="muted small">—</span>';
-      return `<input class="rans1" data-ak="${esc(x.k)}" data-af="t" value="${esc(a.t || '')}" placeholder="הסבר קצר">`;
+      return `<input class="rans1" data-ak="${esc(x.k)}" data-af="t" value="${esc(a.t || '')}" placeholder="${x.kind === 'rpt' ? 'מה נעשה? (תוקן ב… / ביקור חוזר ב… / הועבר לבעל העסק)' : 'הסבר קצר'}">`;
     };
     const ans0 = ans;
     const ansF = x => ans0(x) + (x.auto ? '' : fixUI(x, D[x.k] || {}));
@@ -2539,6 +2542,10 @@ const Ref = {
     if (miss.length) h += `<section class="card"><h2>⏱️ תנועה חסרה או שגויה בשעון <span class="count">${miss.length}</span></h2>
       <div class="alert info"><b>מה זה אומר?</b> ימים שבהם בשעון הנוכחות (עוקץ) חסרה החתמת כניסה או יציאה, ההחתמות אינן תקינות, או שהשעה הוזנה ידנית. נבקשך להסביר בקצרה מה קרה בכל יום.</div>
       ${table(miss, true)}</section>`;
+    if (rpt.length) h += `<section class="card"><h2>🏪 ליקויים פתוחים בעסקים <span class="count">${rpt.length}</span></h2>
+      <div class="alert info">ליקויים, דרישות ונושאים לבירור שדיווחת עליהם ועדיין לא דווח שתוקנו. נבקשך לכתוב ליד כל אחד מה נעשה או מה מתוכנן. ליקוי נסגר כשמדווחים בביקור הבא שהוא תוקן.</div>
+      ${rOld.length ? `<h3 style="margin:10px 0 4px">⏳ פתוחים מחודשים קודמים <span class="count">${rOld.length}</span></h3>${table(rOld, true)}` : ''}
+      ${rNew.length ? `${rOld.length ? '<h3 style="margin:14px 0 4px">מהחודש</h3>' : ''}${table(rNew, true)}` : ''}</section>`;
     if (q.length) h += `<section class="card"><h2>🔎 ממצאים נוספים <span class="count">${q.length}</span></h2>
       <p class="hint" style="margin-top:-6px">סימון אינו מעיד בהכרח על בעיה – נשמח להסבר קצר.</p>${table(q, true)}</section>`;
     if (info.length) h += `<section class="card"><h2>ℹ️ לידיעה</h2>${info.map(x => `<div class="rinfo"><b>${esc(x.what)}</b> <span class="rpill ok">${esc(x.auto)}</span>${x.edited ? ' <span class="rpill">נערך</span>' : ''}${edBtn(x)}<div class="small">${esc(x.detail)}</div>${mgrN(x)}${editor(x)}</div>`).join('')}</section>`;
@@ -2948,6 +2955,30 @@ const FCL = { good:['💚','ממצא חיובי','ok'], defect:['⚠️','ליק
 const fndHtml = (r, mgr) => !r.f || !r.f.length ? '' : `<div class="fnd">${r.f.map((y, i) => { const k = FCL[y.c] || FCL.routine; return `<div class="fi ${k[2]}"><span class="fk">${k[0]} ${k[1]}</span><span>${y.t ? `<b>${esc(y.t)}:</b> ` : ''}${esc(y.d)}${y.a ? ` <span class="fa">← ${esc(y.a)}</span>` : ''}</span>${mgr && ['defect','req','unclear'].indexOf(y.c) >= 0 ? `<button class="link small" data-f2t="${esc(r.id)}|${i}">📋 למשימה</button>` : ''}${mgr ? `<select class="small" data-fx="${esc(r.id)}|${i}" title="שינוי סיווג">${Object.keys(FCL).map(c => `<option value="${c}" ${c === y.c ? 'selected' : ''}>${FCL[c][1]}</option>`).join('')}<option value="del">✕ הסרת הממצא</option></select>` : ''}</div>`; }).join('')}</div>`;
 const RPC = { good:['💚','ממצא טוב','ok'], defect:['⚠️','ליקוי','bad'], fixed:['✅','תוקן','ok'], info:['📝','דיווח',''], empty:['·','ללא טקסט',''] };
 const waUrl = (n, t) => 'https:' + '/' + '/wa.me/' + n + (t != null ? '?text=' + encodeURIComponent(t) : '');
+const Old = {
+  L: null,
+  async load(){
+    if (!$('#oldOpen')) return;
+    if (this.L) this.show();
+    try { this.L = await api('openOld', S.key); this.show(); } catch(e){}
+  },
+  show(){
+    const el = $('#oldOpen'), L = this.L || [];
+    if (!el) return;
+    if (!L.length){ el.innerHTML = ''; return; }
+    const nr = L.filter(o => !o.revisit).length;
+    el.innerHTML = `<section class="card" style="border-right:4px solid #b42318"><details ${this.op ? 'open' : ''} id="olD"><summary style="cursor:pointer"><b>⏳ ליקויים שפתוחים יותר מ-30 יום</b> <span class="count">${L.length}</span>
+      <span class="muted small">${nr ? ` · ${nr} בלי ביקור חוזר` : ''}</span></summary>
+      <p class="hint">ליקוי נסגר לבד כשמפקח מדווח שתוקן. אם ידוע לך שטופל – אפשר לסגור כאן.</p>
+      ${L.map((o, i) => { const k = FCL[o.c] || FCL.defect; return `<div class="item"><div class="row between wrap" style="gap:6px"><b>${esc(o.biz)}</b><span class="badge ${o.revisit ? '' : 'bad'}">${o.days} ימים${o.revisit ? '' : ' · אין ביקור חוזר'}</span></div>
+        <div class="muted small">${k[0]} ${k[1]} · מפקח: ${esc(o.insp)} · נפתח ${heDate(o.first)} · ביקור אחרון ${heDate(o.last)}${o.recur > 1 ? ` · חזר ${o.recur} פעמים` : ''}</div>
+        <div style="margin:4px 0">${o.type ? `<b>${esc(o.type)}:</b> ` : ''}${esc(o.text)}</div>
+        <div class="row wrap" style="gap:6px"><input data-ocn="${i}" placeholder="הערה (רשות)" style="flex:1;min-width:140px"><button class="btn small" data-ocl="${i}">✓ סגירה – טופל</button></div></div>`; }).join('')}</details></section>`;
+    $('#olD').ontoggle = e => { this.op = e.target.open; };
+    $$('[data-ocl]').forEach(b => b.onclick = async () => { const i = +b.dataset.ocl, o = L[i], n = $(`[data-ocn="${i}"]`).value; busy(b, true);
+      try { await api('openClose', S.key, o.id, o.biz, n); L.splice(i, 1); toast('הליקוי נסגר ✓', 'ok'); this.show(); } catch(e){ busy(b, false); toast(errMsg(e), 'bad', 6000); } });
+  }
+};
 const Wa = {
   G: { biz:['🏪','בעלי עסקים'], msg:['🧑‍🍳','משגיחים'], staff:['👥','מפקחים וצוות'] },
   st: { g:'biz', meta:null, f:{ doms:[], insp:'', area:'' }, text:{}, list:null, sent:{}, back:null },
