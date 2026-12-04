@@ -2955,7 +2955,7 @@ const Wa = {
   rav(){ const n = (S.dash && S.dash.mgrName) || ''; return !n ? '' : /^הרב\s/.test(n) ? n : 'הרב ' + n; },
   def(g){
     if (g === 'biz') return 'לכבוד {שם}, בעל העסק {עסק} ברחוב {כתובת},\nשלום רב,\n\n\nבברכה,\nמחלקת הכשרות – המועצה הדתית חיפה';
-    if (g === 'msg') return 'שלום ר\' {שם},\n\n\nבברכה,\n' + this.rav() + '\nמנהל מחלקת הכשרות\nהרבנות הראשית חיפה\nחזון אחד. סטנדרט אחד. כשרות אחת.';
+    if (g === 'msg') return '*שלום ר\' {שם} הי"ו,*\n\n\n*בברכה,*\n' + (this.rav() ? '*' + this.rav() + '*\n' : '') + '*מנהל מחלקת הכשרות - הרבנות הראשית חיפה*\n*חזון אחד. סטנדרט אחד. כשרות אחת.*';
     return 'שלום {שם},\n\n\nבברכה,\n' + this.sig() + '\nמחלקת הכשרות – המועצה הדתית חיפה';
   },
   async open(g, back){
@@ -2973,8 +2973,8 @@ const Wa = {
         <div class="tpick">${M.domains.map(x => `<label class="check"><input type="checkbox" data-md="${esc(x)}" ${F.doms.indexOf(x) >= 0 ? 'checked' : ''}> ${esc(x)}</label>`).join('')}</div>
         <div class="row wrap" style="gap:8px">${sel('waI', 'כל המפקחים', M.insp, F.insp)}${sel('waA', 'כל האזורים', M.areas, F.area)}</div>`
       : g === 'msg' ? `<div class="row wrap" style="gap:8px">${sel('waI', 'המשגיחים של כל המפקחים', M.insp, F.insp)}</div>` : '';
-    const ph = g === 'biz' ? '{שם} – השם הפרטי של בעל העסק · {עסק} – שם העסק · {כתובת} – הכתובת.'
-      : g === 'msg' ? '{שם} – השם לפנייה של המשגיח · {עסק} – העסקים שלו · {מפקח} – המפקח האחראי.' : '{שם} – השם הפרטי.';
+    const ph = (g === 'msg' ? 'כוכביות סביב שורה = הדגשה בוואטסאפ (*כך*). ' : '') + (g === 'biz' ? '{שם} – השם הפרטי של בעל העסק · {עסק} – שם העסק · {כתובת} – הכתובת.'
+      : g === 'msg' ? '{שם} – השם לפנייה של המשגיח · {עסק} – העסקים שלו · {מפקח} – המפקח האחראי.' : '{שם} – השם הפרטי.');
     app.innerHTML = Tsk.head('📲 הודעות בוואטסאפ', 'הודעה אישית לכל אחד – נשלחת מהוואטסאפ שלך, בלחיצה שלך', 'waBack') + `
       <section class="card"><div class="row wrap" style="gap:6px;margin-bottom:10px">${tabs}</div>${filt}
         <label style="margin-top:10px">נוסח ההודעה<textarea id="waT" rows="7">${esc(T[g])}</textarea></label>
@@ -3007,7 +3007,7 @@ const Wa = {
       ${ok.length ? `<button class="btn primary wide" id="waNext" style="margin-bottom:8px">📲 שליחה לבא בתור${n < ok.length ? ` (${n + 1}/${ok.length})` : ''}</button>` : ''}
       ${L.map((r, i) => `<div class="item ${sent[r.name] ? 'bzsent' : ''}"><div class="row between wrap" style="gap:6px"><b>${esc(r.name)}</b>${r.wa ? `<button class="btn small ${sent[r.name] ? '' : 'primary'}" data-ws="${i}">${sent[r.name] ? '✓ נשלח · שוב' : r.sms ? '✉️ SMS' : '📲 שליחה'}</button>` : '<span class="badge">אין מספר</span>'}</div>
         ${r.sub || r.noCall ? `<div class="muted small">${esc(r.sub || '')}${r.noCall ? ' · <b class="bd">אין שם לפנייה</b>' : ''}</div>` : ''}
-        ${i < 3 ? `<div class="bzt" style="white-space:pre-wrap;margin-top:4px">${esc(this.fill(r))}</div>` : ''}</div>`).join('') || '<p class="empty">אין נמענים בסינון הזה.</p>'}
+        ${i < 3 ? `<div class="bzt" style="white-space:pre-wrap;margin-top:4px">${esc(this.fill(r)).replace(/\*([^*\n]+)\*/g, '<b>$1</b>')}</div>` : ''}</div>`).join('') || '<p class="empty">אין נמענים בסינון הזה.</p>'}
       ${L.length > ok.length ? `<p class="hint">חסר מספר? ${this.st.g === 'biz' ? 'מוסיפים בכרטיס העסק או במאגר העסקים.' : this.st.g === 'msg' ? 'מוסיפים ב"⚙️ ניהול" ← "🧑‍🍳 משגיחים".' : 'מוסיפים ב"⚙️ ניהול" ← "👥 צוות", בשדה הטלפון הנייד.'}</p>` : ''}</section>`;
     const send = r => { Fun.send({ phone: r.wa, sms: r.sms }, this.fill(r)); sent[r.name] = 1; this.list(); };
     $$('[data-ws]').forEach(b => b.onclick = () => send(L[+b.dataset.ws]));
