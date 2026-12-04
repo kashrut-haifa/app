@@ -2952,8 +2952,10 @@ const Wa = {
   G: { biz:['🏪','בעלי עסקים'], msg:['🧑‍🍳','משגיחים'], staff:['👥','מפקחים וצוות'] },
   st: { g:'biz', meta:null, f:{ doms:[], insp:'', area:'' }, text:{}, list:null, sent:{}, back:null },
   sig(){ return (S.dash && S.dash.mgrName) || 'מנהל מחלקת הכשרות'; },
+  rav(){ const n = (S.dash && S.dash.mgrName) || ''; return !n ? '' : /^הרב\s/.test(n) ? n : 'הרב ' + n; },
   def(g){
     if (g === 'biz') return 'לכבוד {שם}, בעל העסק {עסק} ברחוב {כתובת},\nשלום רב,\n\n\nבברכה,\nמחלקת הכשרות – המועצה הדתית חיפה';
+    if (g === 'msg') return 'שלום ר\' {שם},\n\n\nבברכה,\n' + this.rav() + '\nמנהל מחלקת הכשרות\nהרבנות הראשית חיפה\nחזון אחד. סטנדרט אחד. כשרות אחת.';
     return 'שלום {שם},\n\n\nבברכה,\n' + this.sig() + '\nמחלקת הכשרות – המועצה הדתית חיפה';
   },
   async open(g, back){
@@ -2996,7 +2998,7 @@ const Wa = {
   fill(r){
     const g = this.st.g, t = this.st.text[g] || '';
     if (g === 'biz') return Biz.fill(t, r);
-    return t.replace(/\{שם\}/g, r.call || r.name).replace(/\{עסק\}/g, r.biz || '').replace(/\{מפקח\}/g, r.insp || '').replace(/\{כתובת\}/g, '');
+    return t.replace(/ר['׳]\s*\{שם\}/g, /^(ר['׳]|הרב\s)/.test(r.call || '') ? '{שם}' : 'ר\' {שם}').replace(/\{שם\}/g, r.call || r.name).replace(/\{עסק\}/g, r.biz || '').replace(/\{מפקח\}/g, r.insp || '').replace(/\{כתובת\}/g, '');
   },
   list(){
     const L = this.st.list, ok = L.filter(r => r.wa), sent = this.st.sent, n = ok.filter(r => sent[r.name]).length;
