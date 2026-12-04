@@ -2261,7 +2261,7 @@ const Ref = {
     if (!st.sum.tasks || !st.sum.tasks.length) st.sum.tasks = [{ t:'', due:'' }];
     st.sum.prev = st.sum.prev || {};
     const actions = {
-      [RST.DRAFT]: `<button class="btn" id="mPrint">🖨 הדפסה (A4)</button><button class="btn primary" id="mPub">📤 שליחה לעובד לעיון, הסבר וחתימה</button>`,
+      [RST.DRAFT]: `<button class="btn" id="mOk">📄 דוח עוקץ מתוקן</button><button class="btn" id="mPrint">🖨 הדפסה (A4)</button><button class="btn primary" id="mPub">📤 שליחה לעובד לעיון, הסבר וחתימה</button>`,
       [RST.EMP]: `<span class="muted">נשלח לעובד – ממתין להסבר ולחתימה שלו באפליקציה.</span><button class="btn" id="mUnlock">החזרה לטיוטה</button>`,
       [RST.MGR]: `<button class="btn" id="mUnlock">החזרה לטיוטה</button><button class="btn ok" id="mSign">חתימת מנהל המחלקה</button>`,
       [RST.CHAIR]: `<span class="muted">נחתם.</span>`,
@@ -2308,6 +2308,8 @@ const Ref = {
     if (U) U.onclick = async () => { if (!confirm('להחזיר לטיוטה? חתימת העובד (אם יש) תימחק, ויהיה צורך לחתום מחדש.')) return; try { st.f = await api('refUnlock', S.key, st.name, st.month); this.renderMeet(); } catch(e){ toast(errMsg(e), 'bad'); } };
     const G = $('#mSign');
     if (G) G.onclick = async () => { busy(G, true); try { st.f = await api('refMgrSign', S.key, st.name, st.month); toast('נחתם ✓ – עוד לא נשלח לשכר. השליחה – אחרי תצוגה מקדימה.', 'ok', 6000); this.renderMeet(); } catch(e){ toast(errMsg(e), 'bad', 6000); busy(G, false); } };
+    const OK = $('#mOk');
+    if (OK) OK.onclick = () => OkPrev.show(st.name, st.month, () => this.renderMeet());
     const US = $('#mUnsign');
     if (US) US.onclick = async () => { if (!confirm('לבטל את חתימתך? הדוח יחזור ל"ממתין לחתימת המנהל".')) return; try { st.f = await api('refMgrUnsign', S.key, st.name, st.month); this.renderMeet(); } catch(e){ toast(errMsg(e), 'bad'); } };
     const PP = $('#mPayPrev');
@@ -3295,6 +3297,23 @@ const VisQ = {
       try { await api('visDecide', S.key, d.month, p.name, x.k, dec); x.dec = dec; x.ok = dec ? dec === 'ok' : x.tech; this.render(); toast('עודכן ✓', 'ok'); }
       catch(e){ toast(errMsg(e), 'bad', 6000); busy(b, false); }
     });
+  }
+};
+
+const OkPrev = {
+  async show(name, month, back){
+    app.innerHTML = loading();
+    let p; try { p = await api('refPayDraft', S.key, name, month); } catch(e){ app.innerHTML = `<section class="card"><div class="alert bad">${esc(errMsg(e))}</div></section>`; return; }
+    const R = p.raw, T = p.total, d = (a, b) => { const x = Math.round((a - b) * 100) / 100; return x ? ` <span class="${x > 0 ? 'ok' : 'bad'}" style="font-size:12px">(${x > 0 ? '+' : ''}${fmtH(x)})</span>` : ''; };
+    app.innerHTML = Tsk.head('📄 דוח עוקץ מתוקן – ' + name, monthName(month) + ' · כך הדוח יגיע למדור השכר, לפני השליחה למפקח', 'okBack') + `
+      <section class="card"><h2>מה המערכת תיקנה בדוח של עוקץ ${p.fixes.length ? `<span class="count">${p.fixes.length}</span>` : ''}</h2>
+        ${p.fixes.length ? p.fixes.map(x => `<div class="bzr"><span class="muted small">${heDate(x.date)}</span><div>${esc(x.t)}</div></div>`).join('') : '<p class="empty">לא היה צורך בתיקונים – הדוח זהה לעוקץ.</p>'}
+        ${R ? `<div class="stats" style="margin-top:10px"><div class="stat"><b>${fmtH(T.regular)}${d(T.regular, R.regular)}</b><span>שעות רגילות (בעוקץ: ${fmtH(R.regular)})</span></div><div class="stat"><b>${fmtH(T.ot125)}${d(T.ot125, R.ot125)}</b><span>125% (בעוקץ: ${fmtH(R.ot125)})</span></div><div class="stat"><b>${fmtH(T.ot150)}${d(T.ot150, R.ot150)}</b><span>150% (בעוקץ: ${fmtH(R.ot150)})</span></div><div class="stat"><b>${fmtH(T.total)}${d(T.total, R.total)}</b><span>סה״כ (בעוקץ: ${fmtH(R.total)})</span></div></div>` : ''}
+        <p class="hint">הימים שתוקנו מסומנים בטבלה. תיקונים שהעובד או אתה תכניסו בהמשך (בשיקוף) – יתווספו לכאן אוטומטית.</p>
+        <div class="row wrap" style="gap:8px"><button class="btn" id="okPrint">🖨 הדפסה / PDF (להראות למדור השכר)</button></div></section>
+      <section class="card">${Ext.payTable(p)}</section>`;
+    $('#okBack').onclick = back;
+    $('#okPrint').onclick = () => { Ext.st.d = Ext.st.d || { dept: '' }; Ext.payPrint([p]); };
   }
 };
 
