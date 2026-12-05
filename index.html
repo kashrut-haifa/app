@@ -324,6 +324,12 @@
   .rfd{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.rfd input{margin:0;flex:1;min-width:150px;padding:8px 10px}
   .rsel{width:auto;margin:0;padding:7px 9px;font-weight:700}
   .rsel.ok{color:var(--ok);background:var(--okbg)}.rsel.w{color:var(--pe);background:var(--pebg)}.rsel.bad{color:var(--bad);background:var(--badbg)}
+  .rgl{border:2px solid var(--pri);border-radius:14px;padding:12px 14px;background:linear-gradient(180deg,#f7f9fc,#fff)}
+  .rgl h2{margin:0 0 6px}.rgl .gr{display:grid;grid-template-columns:22px 130px 1fr;gap:6px;padding:5px 0;border-bottom:1px dashed var(--line);font-size:15px;align-items:baseline}
+  .rgl .gr:last-child{border-bottom:0}.rgl .gr span{color:var(--muted)}.rgl .gr.need{background:#fff7e6;border-radius:8px;padding:7px 6px;margin-top:4px;border:0}
+  #printArea .gl{border:.5mm solid #1f3a5f;border-radius:2.5mm;padding:1.2mm 3mm;margin-top:3mm;font-size:8.4pt;line-height:1.35;display:grid;grid-template-columns:1fr 1fr;column-gap:5mm}
+  #printArea .gl .gr{display:grid;grid-template-columns:4.5mm 22mm 1fr;gap:1.2mm;padding:.6mm 0;border-bottom:.2mm dashed #dde3ea}
+  #printArea .gl .gr:last-child{border-bottom:0}#printArea .gl .gr span{color:#4b5b70}#printArea .gl .gr.need{background:#fff4d6;border-radius:1.5mm;padding:1mm;grid-column:1/-1;margin-top:.6mm}
   .rkv{display:grid;gap:4px}.rkv div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed var(--line);padding:5px 0;font-size:15px}
   .rkv span{color:var(--muted)}.rkv .tot{border-bottom:0;border-top:2px solid var(--pri);font-size:16px}
   .rprev{padding:6px 0;border-bottom:1px dashed var(--line)}
@@ -2396,6 +2402,35 @@ const Ref = {
       <div class="tllg"><span><b style="background:#cfd8e3"></b>שעות לפי השעון</span>${r.field ? '<span><b style="background:#067647"></b>ביקורת בעסק</span><span><b style="background:#e0a100"></b>ביקורת – "לא בטווח"</span>' : ''}<span><b class="tlabs-k"></b>היעדרות</span></div></div>`;
   },
 
+  glance(f, mode){
+    const r = f.rep, A = r.att || {}, O = r.ot || {}, F = r.field, V = r.vac || {}, R = r.reports, out = [];
+    const E = (mode === 'edit' ? this.st.sum.edits : (f.summary || {}).edits) || {};
+    const ok = '✓', wr = '⚠️';
+    if (A.has) {
+      out.push([A.deficit <= -1 ? wr : ok, 'נוכחות', `${A.worked} מתוך ${A.required} ימי עבודה · ${fmtH(A.workHours)} ש׳${A.deficit <= -1 ? ` · חסרו ${fmtH(Math.abs(A.deficit))} ש׳ לתקן` : ' · התקן הושלם'}`]);
+      out.push([O.over && !O.mgrOk ? wr : ok, 'שעות נוספות', `${fmtH(O.done)} מתוך מכסה של ${fmtH(O.quota)}${O.over ? ` · ${fmtH(O.over)} ש׳ מעבר למכסה${O.mgrOk ? ' (באישור המנהל)' : O.mgrNo ? ' (לא אושרו)' : ''}` : ''}`]);
+    } else out.push([wr, 'נוכחות', 'לא נקלט דוח נוכחות מעוקץ']);
+    if (F && F.cluster) out.push([ok, 'פעילות בשטח', `אשכול ${F.cluster} · ${A.worked || 0} משמרות · ${fmtH(F.hours)} ש׳`]);
+    else if (F) { const nv = (F.notVisited || []).length;
+      out.push([nv > Math.max(2, (F.assigned || 0) * 0.1) ? wr : ok, 'פעילות בשטח', `${F.visits} ביקורות ב-${F.days} ימים · ${F.pct}% מהזמן בעסקים ${F.assigned ? ` · ${F.visitedAssigned} מתוך ${F.assigned} עסקים בפיקוח בוקרו${nv ? ` (${nv} לא בוקרו)` : ''}` : ''}`]); }
+    if (R && R.fc) { const c = R.fc;
+      out.push([c.defect || c.req ? wr : ok, 'דיווחי ביקורת', `${R.total} דיווחים · <b>${c.good} ממצאים חיוביים</b>${c.fixed ? ` · ${c.fixed} ליקויים תוקנו` : ''}${c.defect ? ` · ${c.defect} ליקויים` : ''}${c.req ? ` · ${c.req} דרישות` : ''}${c.unclear ? ` · ${c.unclear} לבירור` : ''}`]); }
+    const fl = (r.flags || []).filter(x => !(E[x.k] && E[x.k].hide)), ask = x => !(E[x.k] && E[x.k].ask === false);
+    const rp = fl.filter(x => x.kind === 'rpt'), rpOld = rp.filter(x => x.prev).length;
+    if (rp.length) out.push([wr, 'ליקויים פתוחים', `${rp.length} בעסקים שבפיקוחך${rpOld ? ` · ${rpOld} מחודשים קודמים` : ''}`]);
+    out.push([ok, 'כוננות ורכב', `כוננות ${r.standby || 0} ש׳ · אחזקת רכב ${esc(r.car || 'אין')} · נסיעות ${fmtILS((r.travel && r.travel.amount) || 0)}`]);
+    const ab = Object.keys(V.absences || {}).map(x => `${esc(x)} ×${V.absences[x]}`).join(', ');
+    out.push([V.toUse ? wr : ok, 'חופשה ומחלה', `החודש: ${ab || 'אין היעדרויות'}${V.balance != null ? ` · יתרה ${fmtH(V.balance)} ימים` : ''}${V.toUse ? ` · <b>${fmtH(V.toUse)} ימים לניצול עד 31.12</b>` : ''}`]);
+    const q = fl.filter(x => ['abs', 'info', 'bonus', 'auto', 'rpt'].indexOf(x.kind) < 0 && !x.auto && ask(x)).length;
+    const ab2 = fl.filter(x => x.kind === 'abs' && !x.auto && ask(x)).length;
+    const need = [q ? `${q === 1 ? 'הסבר אחד' : q + ' הסברים'} לחריגות` : '', ab2 ? `${ab2 === 1 ? 'יום אחד' : ab2 + ' ימים'} בלי החתמה – לציין סוג היעדרות` : '', rp.length ? `${rp.length === 1 ? 'תגובה אחת' : rp.length + ' תגובות'} על ליקויים` : ''].filter(Boolean);
+    out.push(['✍️', 'מה נדרש ממך', need.length ? need.join(' · ') + ' – ואז חתימה' : 'רק לעבור על השיקוף ולחתום', 'need']);
+    return out;
+  },
+  glanceHtml(f, mode){
+    return `<section class="card rgl"><h2>📋 החודש במבט אחד</h2>${this.glance(f, mode).map(g => `<div class="gr ${g[3] || ''}"><b>${g[0]}</b><span>${g[1]}</span><div>${g[2]}</div></div>`).join('')}</section>`;
+  },
+
   viewHtml(f, mode){
     const r = f.rep, D = mode === 'emp' ? this.st.ans : (f.decisions || {}), S2 = mode === 'edit' ? this.st.sum : (f.summary || {});
     const edit = mode === 'edit', emp = mode === 'emp';
@@ -2403,6 +2438,7 @@ const Ref = {
     const k = (n, l, cls) => `<div class="stat ${cls || ''}"><b>${n}</b><span>${l}</span></div>`;
     const abs = Object.keys(A.absences || {}).map(x => `${esc(x)} ×${A.absences[x]}`).join(' · ');
     let h = `<section class="card"><div class="row between wrap"><div class="row" style="gap:12px">${avatar(f.photo, r.name)}<div><h2 style="margin:0">${esc(r.name)}</h2><div class="muted small">${esc(r.title)}${r.schedule ? ' · ' + esc(r.schedule) : ''}${r.standby ? ' · כוננות ' + r.standby + ' ש׳' : ''}${r.car ? ' · רכב ' + esc(r.car) : ''}</div></div></div>${stPill(f.status)}</div></section>`;
+    h += this.glanceHtml(f, mode);
     h += `<section class="card"><h2>נוכחות ושעות נוספות</h2>
       ${A.has ? `<div class="stats">${k(A.worked + ' / ' + A.required, 'ימי עבודה בפועל / בחודש')}${k(fmtH(A.workHours), 'שעות עבודה')}${k(A.absDays, 'ימי חופשה / מחלה / היעדרות')}${k(fmtH(O.done) + ' / ' + fmtH(O.quota), 'שעות נוספות / מכסה' + (O.mgrOk && O.over ? ' · באישור המנהל' : ''), O.over && O.mgrNo ? 'bad' : O.over && !O.mgrOk ? 'pending' : 'ok')}</div>
       <div class="hint">${abs ? 'היעדרויות: ' + abs + ' · ' : ''}${A.otDays ? `השעות הנוספות הצטברו ב-${A.otDays} ימים (${A.otMin}–${A.otMax} דק׳ ביום) · ` : ''}${A.deficit <= -1 ? `💡 חסרו ${fmtH(Math.abs(A.deficit))} ש׳ להשלמת התקן` : 'שעות התקן הושלמו ✓'}${O.over ? (O.mgrOk ? ` · ${fmtH(O.over)} ש׳ מעבר למכסה – <b>באישור מנהל המחלקה</b>` : O.mgrNo ? ` · ${fmtH(O.over)} ש׳ מעבר למכסה – <b>לא אושרו</b>` : ` · ${fmtH(O.over)} ש׳ מעבר למכסה – <b>ממתין להחלטת מנהל המחלקה</b>`) : ''}</div>
@@ -2582,7 +2618,7 @@ const Ref = {
     r.days.forEach(d => { const a = toMin(d.in), b = toMin(d.out); if (a != null) lo = Math.min(lo, Math.floor(a / 60) * 60); if (b != null) hi = Math.max(hi, Math.ceil(b / 60) * 60); });
     const X = m => ((Math.min(Math.max(m, lo), hi) - lo) / (hi - lo) * 100).toFixed(2);
     const ticks = []; for (let h = lo / 60; h <= hi / 60; h++) ticks.push(`<span style="right:${X(h * 60)}%">${pad(h)}:00</span>`);
-    const rowH = Math.min(5.4, Math.max(3.3, (F ? 94 : 140) / Math.max(1, r.days.length)));
+    const rowH = Math.min(5.4, Math.max(2.7, (F ? 70 : 120) / Math.max(1, r.days.length)));
     const tl = r.days.map(d => {
       const lab = `${dmy(d.date)} ${dowS(d.dow)}`;
       if (d.type && d.type !== 'רגיל') return `<div class="tr" style="height:${rowH}mm"><div class="tl">${lab}</div><div class="tb"><div class="abs${d.lv ? ' lv' : ''}">${esc(d.type)}</div></div><div class="tv">—</div></div>`;
@@ -2593,12 +2629,14 @@ const Ref = {
     }).join('');
     const D0 = f.decisions || {};
     const ansT = x => { const a = D0[x.k] || {}; return [x.auto ? `<span class="flag g">${esc(x.auto)}</span>` : '', a.type ? `<b>${esc(a.type)}</b>` : '', esc(a.d || ''), esc(a.t || ''), (a.files || []).length ? '📎 אישור מצורף' : ''].filter(Boolean).join(' · '); };
-    const flags = (r.flags || []).filter(x => x.kind !== 'info' && x.kind !== 'auto').map(x => `<tr><td>${esc(x.what)}</td><td>${x.date ? `<b>${esc(dayFull(x.date))}</b><br>` : ''}${esc(x.detail)}</td><td class="w">${ansT(x)}</td></tr>`).join('');
+    const cut2 = (t, n) => { t = String(t || ''); return t.length > n ? t.slice(0, n).replace(/\s+\S*$/, '') + '…' : t; };
+    const flags = (r.flags || []).filter(x => x.kind !== 'info' && x.kind !== 'auto').map(x => `<tr><td>${esc(x.what)}</td><td>${x.date ? `<b>${esc(dayFull(x.date))}</b><br>` : ''}${esc(x.kind === 'rpt' ? cut2(x.detail, 120) : x.detail)}</td><td class="w">${ansT(x)}</td></tr>`).join('');
     const prev = (f.prevTasks || []).filter(t => t.t);
     const page1 = `<div class="a4p">
       <div class="band"><div><div class="eb">המועצה הדתית חיפה – מחלקת הכשרות</div><h1>שיקוף אישי חודשי</h1><div class="s">${esc(r.monthHe)} · נתוני שעון הנוכחות${F ? ' ושירת הים' : ''}</div></div>${S.logo ? `<div class="lg"><img src="${esc(S.logo)}"></div>` : ''}</div><div class="gold"></div>
       <div class="who"><div class="av">${esc(initial(r.name))}</div><div><b>${esc(r.name)}</b><div class="m">${esc(r.title)}${r.schedule ? ' · ' + esc(r.schedule) : ''}${F && F.assigned ? ' · ' + F.assigned + ' עסקים בפיקוח' : ''}${r.standby ? ' · כוננות ' + r.standby + ' ש׳' : ''}${r.car ? ' · רכב ' + esc(r.car) : ''}</div></div>
         <div class="st"><span class="flag ${A.has ? 'g' : 'y'}">${A.has ? '✓ עוקץ' : 'אין נתוני עוקץ'}</span>${F ? '<span class="flag g">✓ שירת הים</span>' : ''}<span class="flag y">לקראת השיחה</span></div></div>
+      <div class="gl">${this.glance(f, 'print').map(g => `<div class="gr ${g[3] || ''}"><b>${g[0]}</b><span>${g[1]}</span><div>${g[2]}</div></div>`).join('')}</div>
       <h2>נוכחות ושעות נוספות</h2>
       <div class="k">${k(A.worked + ' / ' + A.required, 'ימי עבודה בפועל<br>מתוך ימי העבודה בחודש')}${k(fmtH(A.workHours), 'שעות עבודה<br>' + fmtH(A.regular) + ' רגילות + ' + fmtH(A.ot125 + A.ot150) + ' נוספות')}${k(A.absDays, 'ימי חופשה / מחלה / היעדרות<br>' + (abs || 'אין'))}${k(fmtH(O.done) + ' / ' + fmtH(O.quota), 'שעות נוספות / מכסה<br>' + (O.over ? fmtH(O.over) + ' מעבר למכסה' : 'בתוך המכסה ✓'), O.over ? 'bd' : 'ok')}</div>
       <div class="note">${A.otDays ? `השעות הנוספות הצטברו ב-${A.otDays} ימים (${A.otMin}–${A.otMax} דק׳ ביום). ` : ''}${A.deficit <= -1 ? `חסרו ${fmtH(Math.abs(A.deficit))} ש׳ להשלמת התקן החודשי.` : 'שעות התקן הושלמו ✓'}${O.over && O.mgrOk ? ' · השעות מעבר למכסה – באישור מנהל המחלקה.' : ''}</div>
@@ -2607,7 +2645,6 @@ const Ref = {
       <div class="strip">הדיווח בשירת הים נעשה לפי אשכול, כי כל העסקים באותו מתחם. כל משמרת בשעון – נוכחות בכל עסקי האשכול.</div>` : ''}
       ${F && !F.cluster ? `<h2>פעילות בשטח <small>לפי שירת הים</small></h2>
       <div class="k">${k(fmtH(F.hours), 'שעות בעסקים')}${k(F.pct + '%', 'מתוך שעות העבודה', F.pct < 40 ? 'wr' : '')}${k(F.visits, 'ביקורות ב-' + F.days + ' ימים<br>חציון ' + F.median + ' דק׳ לביקורת')}${k(F.visitedAssigned + ' / ' + F.assigned, 'עסקים בפיקוחך שבוקרו')}</div>
-      <div class="strip"><b>${F.pct}%</b> משעות העבודה בעסקים · <b>${Math.max(0, 100 - F.pct)}%</b> הנותרים: נסיעות בין עסקים, עבודה משרדית, ישיבות וכד׳</div>
       <div class="strip">קצב יום ממוצע: מהכניסה בשעון לביקורת הראשונה <b>${hmS(F.gapIn)}</b> · מהביקורת האחרונה ליציאה <b>${hmS(F.gapOut)}</b> · תדירות: <b>${F.freq.more}</b> עסקים 3+ פעמים · <b>${F.freq.two}</b> פעמיים · <b>${F.freq.one}</b> פעם אחת</div>` : ''}
       ${r.days.length ? `<h2>יומן החודש <small>${F ? 'מתי במשרד/בדרכים ומתי בעסקים · מספר ביקורות בכל יום' : 'שעות הכניסה והיציאה בשעון'}</small></h2>
       <div class="tlw"><div class="ax">${ticks.join('')}</div>${tl}
